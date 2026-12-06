@@ -2,6 +2,7 @@
 
 namespace App\Services\Finance;
 
+use App\Enums\CollectionStatus;
 use App\Enums\SellerOrderStatus;
 use App\Enums\TransactionDirection;
 use App\Enums\TransactionType;
@@ -90,6 +91,8 @@ class EarningsService
             ->whereNull('earnings_released_at')
             ->where('completed_at', '<=', now()->subDays($holdDays))
             ->whereHas('commission')
+            // Cash first: a COD order's earning is released only once its cash has reached Onetap.
+            ->whereDoesntHave('shipment.collection', fn ($collections) => $collections->where('status', '!=', CollectionStatus::RemittedToAdmin))
             ->with('shop')
             ->chunkById(100, function ($orders) use (&$released) {
                 foreach ($orders as $order) {

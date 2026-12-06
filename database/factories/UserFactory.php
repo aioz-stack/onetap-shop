@@ -57,6 +57,16 @@ class UserFactory extends Factory
         return $this->withRole(RoleName::Customer);
     }
 
+    public function hub(): static
+    {
+        return $this->withRole(RoleName::Hub);
+    }
+
+    public function rider(): static
+    {
+        return $this->withRole(RoleName::Rider);
+    }
+
     public function suspended(): static
     {
         return $this->state(fn (array $attributes) => [

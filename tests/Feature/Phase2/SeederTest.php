@@ -23,8 +23,8 @@ test('the database seeder is idempotent', function () {
     $this->seed();
 
     expect($counts())->toBe($first)
-        ->and(Role::count())->toBe(5)
-        ->and(User::count())->toBe(7)
+        ->and(Role::count())->toBe(6)
+        ->and(User::count())->toBe(8)
         ->and(Product::count())->toBe(18);
 });
 

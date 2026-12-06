@@ -77,6 +77,10 @@ class Deliveries extends RiderController
 
         $updated = $this->deliveries->update($shipment, $this->rider($request), $validated['status'], $validated['note'] ?? null, $this->location($request));
 
+        if ($validated['status'] === 'declined' && $updated->status === ShipmentStatus::PickupAssigned) {
+            return back()->with('success', "Your logistics admin was told you cannot make it. {$shipment->tracking_number} stays on your list until they reassign it.");
+        }
+
         if ($validated['status'] === 'declined') {
             return to_route('rider.deliveries.index')->with('success', "{$shipment->tracking_number} declined. Your dispatcher will reassign it.");
         }
@@ -105,13 +109,19 @@ class Deliveries extends RiderController
     public static function scoped(RiderProfile $rider, string $tab)
     {
         $query = RiderJobs::query($rider);
-        $statuses = fn (array $statuses) => fn ($shipments) => $shipments->whereIn('status', $statuses);
+        $direct = fn (array $statuses) => fn ($shipments) => $shipments->where('flow', ShipmentStatus::FLOW_DIRECT)->whereIn('status', $statuses);
+        $hub = fn (array $statuses) => fn ($shipments) => $shipments->where('flow', ShipmentStatus::FLOW_HUB)->whereIn('status', $statuses);
+        $either = fn (array $directStatuses, string $type, array $hubStatuses) => fn ($jobs) => $jobs
+            ->whereHas('shipment', $direct($directStatuses))
+            ->orWhere(fn ($hubJobs) => $hubJobs->where('type', $type)->whereHas('shipment', $hub($hubStatuses)));
 
         return match ($tab) {
+            // Hub jobs stay "new" until the rider scans the parcel.
             'new' => $query->where('status', AssignmentStatus::Assigned),
-            'pickup' => $query->where('status', AssignmentStatus::Accepted)->whereHas('shipment', $statuses([ShipmentStatus::Accepted, ShipmentStatus::ArrivedAtPickup])),
-            'delivery' => $query->whereIn('status', RiderJobs::OPEN)->whereHas('shipment', $statuses([ShipmentStatus::PickedUp, ShipmentStatus::InTransit, ShipmentStatus::OutForDelivery, ShipmentStatus::Rescheduled])),
-            'issues' => $query->whereIn('status', RiderJobs::OPEN)->whereHas('shipment', $statuses([ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable])),
+            // Hub pickup riders carry the parcel to the sorting facility.
+            'pickup' => $query->where('status', AssignmentStatus::Accepted)->where($either([ShipmentStatus::Accepted, ShipmentStatus::ArrivedAtPickup], 'pickup', [ShipmentStatus::PickedUp])),
+            'delivery' => $query->whereIn('status', RiderJobs::OPEN)->where($either([ShipmentStatus::PickedUp, ShipmentStatus::InTransit, ShipmentStatus::OutForDelivery, ShipmentStatus::Rescheduled], 'delivery', [ShipmentStatus::WithDeliveryRider, ShipmentStatus::OutForDelivery])),
+            'issues' => $query->whereIn('status', RiderJobs::OPEN)->where($either([ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable], 'delivery', [ShipmentStatus::DeliveryAttempted, ShipmentStatus::CustomerUnavailable, ShipmentStatus::FailedDelivery, ShipmentStatus::Refused])),
             default => $query->whereNotIn('status', RiderJobs::OPEN),
         };
     }

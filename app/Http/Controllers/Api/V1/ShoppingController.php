@@ -150,13 +150,13 @@ class ShoppingController extends Controller
 
     public function orders(Request $request): AnonymousResourceCollection
     {
-        $statuses = SellerOrderStatus::tabs()[$request->query('tab')]['statuses'] ?? null;
+        $tab = SellerOrderStatus::isTab($request->query('tab')) ? $request->query('tab') : null;
 
         return CustomerOrderResource::collection(
             SellerOrder::query()
                 ->whereHas('order', fn ($orders) => $orders->where('user_id', $request->user()->id))
-                ->when($statuses, fn ($query) => $query->whereIn('status', $statuses))
-                ->with(['order:id,order_number,payment_method,payment_status,placed_at', 'shop:id,name,slug', 'items', 'refunds'])
+                ->when($tab, fn ($query) => $query->inTab($tab))
+                ->with(['order:id,order_number,payment_method,payment_status,placed_at', 'shop:id,name,slug', 'items', 'refunds', 'shipment'])
                 ->latest('id')
                 ->paginate(15)
                 ->withQueryString()

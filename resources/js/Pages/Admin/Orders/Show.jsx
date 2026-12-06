@@ -3,7 +3,7 @@ import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
 import { formatAddress } from '../../../Components/store/AddressForm';
 import PriceBreakdown, { SellerEarningBreakdown } from '../../../Components/store/PriceBreakdown';
-import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
+import { Card, DataTable, PageHeader, StatusBadge, TrackingBadge, TrackingProgress } from '../../../Components/ui';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
 
@@ -13,7 +13,7 @@ export default function Show({ order }) {
       <Head title={order.reference} />
       <PageHeader
         title={order.reference}
-        description={<span className="inline-flex items-center gap-2"><StatusBadge status={order.status} /> Part of checkout {order.order.order_number}</span>}
+        description={<span className="inline-flex items-center gap-2"><TrackingBadge tracking={order.tracking} status={order.status} /> Part of checkout {order.order.order_number}</span>}
         breadcrumbs={[{ label: 'Orders', href: '/admin/orders' }, { label: order.reference }]}
         actions={
           order.can_cancel && (
@@ -33,6 +33,12 @@ export default function Show({ order }) {
         <div className="mb-6 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-500">
           <strong>Cancelled:</strong> {order.cancelled_reason}
         </div>
+      )}
+
+      {order.tracking?.stage && (
+        <Card className="mb-6">
+          <TrackingProgress tracking={order.tracking} />
+        </Card>
       )}
 
       <div className="grid gap-6 xl:grid-cols-3">
@@ -86,7 +92,7 @@ export default function Show({ order }) {
                 columns={1}
                 items={[
                   { label: 'Tracking', value: order.shipment.tracking_number },
-                  { label: 'Status', value: <StatusBadge status={order.shipment.status} /> },
+                  { label: 'Status', value: <StatusBadge status={order.shipment.status} label={order.shipment.status_label} /> },
                   { label: 'Partner / rider', value: `${order.shipment.partner ?? '—'} / ${order.shipment.rider ?? 'unassigned'}` },
                   { label: 'COD to collect', value: formatMoney(order.shipment.cod_amount) },
                   order.shipment.proof && { label: 'Proof of delivery', value: <a href={order.shipment.proof.photo_url} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline dark:text-brand-400">Photo · received by {order.shipment.proof.recipient_name}</a> },

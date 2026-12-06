@@ -196,7 +196,7 @@ Sign in with `app: customer`. Browsing works signed out; cart, checkout and acco
 | POST | /cart/items | `variation_id, quantity` → 201 with the cart. 422 if out of stock, unavailable, on vacation or your own shop |
 | PATCH / DELETE | /cart/items/{id} | PATCH: `quantity?`, `is_selected?` |
 | POST | /orders | `address_id, payment_method (cod), notes?, vouchers?{shop_id: CODE}` → 201 `{ order_number, items_subtotal, shipping_total, discount_total, grand_total, pricing, seller_orders[] }`. Checks out the selected items, one order per shop. An Onetap voucher works once per order. 10/min |
-| GET | /orders | `?tab=unpaid|to_ship|shipping|completed|cancelled|return_refund` |
+| GET | /orders | `?tab=unpaid|to_ship|sorting_facility|out_for_delivery|delivered|completed|cancelled|return_refund` (`shipping` = sorting facility + out for delivery + delivered, kept for older apps). Each order has `tracking{stage, label, detail, steps[], index}`; `stage` is `to_ship|sorting_facility|out_for_delivery|delivered` or null (unpaid, cancelled, returns) |
 | GET | /orders/{id} | Items, address, `timeline[]` (order events merged with delivery steps), `shipment{tracking_number, status, status_label}`, refund, `can{cancel, confirm_received, request_refund, review}` |
 | POST | /orders/{id}/cancel | `reason`; only while Unpaid or Pending |
 | POST | /orders/{id}/confirm-received | Delivered → Completed |
@@ -236,7 +236,7 @@ other shops' records return `404`. Validation matches the web Seller Center.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | /seller/orders | `?tab=unpaid|to_ship|shipping|completed|cancelled|return_refund` |
+| GET | /seller/orders | `?tab=unpaid|to_ship|sorting_facility|out_for_delivery|delivered|completed|cancelled|return_refund` (`shipping` still accepted); rows include `tracking` |
 | GET | /seller/orders/{id} | With delivery address and history |
 | POST | /seller/orders/{id}/status | `action: accept|ready|cancel`, `reason` to cancel. `ready` creates the shipment and routes it to the covering logistics partner. Packed orders can't be cancelled by the shop |
 
@@ -324,7 +324,7 @@ scoped to that partner.
 | GET | /logistics/dashboard | Shipment counts per tab, active riders, COD collected today and unremitted |
 | GET | /logistics/shipments | `?tab=incoming|assigned|in_transit|out_for_delivery|delivered|failed|returned`, `?search=` |
 | GET | /logistics/shipments/{id} | Addresses, history, proof, collection |
-| POST | /logistics/shipments/{id}/assign · /unassign | `rider_id` · `reason` |
+| POST | /logistics/shipments/{id}/assign · /unassign | `rider_id` · `reason`. Sorting-facility parcels: only the partner the pickup request is routed to, only before pickup (`403` after), only its own active riders (`422`). Other partners get `404` |
 | GET / POST | /logistics/riders | List (`?status=`), add (`name, username, email, phone, password, vehicle_type, plate_number?, license_number?, activate?`) |
 | GET / PUT | /logistics/riders/{id} | Detail with performance; update |
 | POST | /logistics/riders/{id}/status | `action: approve|suspend` |
@@ -337,4 +337,6 @@ scoped to that partner.
 - **Firebase push delivery:** devices register and pushes are generated; sending needs Firebase credentials and one driver.
 - **Live chat (websockets):** poll as described above.
 - **Admin:** web panel only.
+- **Sorting facility and parcel scanning:** web only (`/hub`, `/rider/scan`). The rider API lists hub-flow jobs, but scanning a waybill and choosing which collections to remit are not exposed yet.
+- **Partner → Onetap COD settlement:** web only (`/logistics/settlements`, `/admin/finance/cod-remittances`).
 - **Email verification** after sign-up, and social sign-in: not built.

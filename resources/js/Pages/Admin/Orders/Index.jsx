@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { DateRangeFilter, FilterBar } from '../../../Components/admin/Filters';
 import StatusTabs from '../../../Components/admin/StatusTabs';
-import { Card, DataTable, EmptyState, PageHeader, Pagination, SearchInput, StatusBadge } from '../../../Components/ui';
+import { Card, DataTable, EmptyState, PageHeader, Pagination, SearchInput, StatusBadge, TrackingBadge } from '../../../Components/ui';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { formatDateTime, formatMoney } from '../../../lib/format';
 
@@ -40,7 +40,7 @@ export default function Index({ orders, tabs, filters, counts }) {
             { key: 'items_count', label: 'Items' },
             { key: 'total', label: 'Total', className: 'whitespace-nowrap', render: (row) => formatMoney(row.total) },
             { key: 'payment', label: 'Payment', render: (row) => <span className="uppercase text-xs">{row.payment_method} · <StatusBadge status={row.payment_status} /></span> },
-            { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
+            { key: 'status', label: 'Status', render: (row) => <TrackingBadge tracking={row.tracking} status={row.status} /> },
             { key: 'created_at', label: 'Placed', className: 'whitespace-nowrap text-gray-500', render: (row) => formatDateTime(row.created_at) },
           ]}
         />

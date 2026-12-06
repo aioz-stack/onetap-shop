@@ -12,13 +12,21 @@ export const STEP_LABELS = {
   customer_unavailable: 'Customer unavailable',
   rescheduled: 'Try again later',
   returned_to_seller: 'Return to shop',
+  delivery_attempted: 'Delivery attempted',
+  refused: 'Customer refused',
 };
 
 // Steps that need a short explanation from the rider.
-export const NOTE_REQUIRED = ['failed_delivery', 'customer_unavailable', 'returned_to_seller', 'declined'];
+export const NOTE_REQUIRED = ['failed_delivery', 'customer_unavailable', 'returned_to_seller', 'declined', 'delivery_attempted', 'refused'];
+
+// Outcomes shown in red.
+export const BAD_STEPS = ['failed_delivery', 'customer_unavailable', 'returned_to_seller', 'delivery_attempted', 'refused'];
 
 // The main delivery path shown as a progress tracker.
 export const FLOW = ['assigned', 'accepted', 'arrived_at_pickup', 'picked_up', 'in_transit', 'out_for_delivery', 'delivered'];
+
+// Sorting-facility parcels: seller → pickup rider → facility → delivery rider → customer.
+export const HUB_FLOW = ['pickup_assigned', 'picked_up', 'received_at_facility', 'delivery_assigned', 'with_delivery_rider', 'out_for_delivery', 'delivered'];
 
 export const addressLine = (value) => [value?.street, value?.barangay, value?.city, value?.province].filter(Boolean).join(', ');
 

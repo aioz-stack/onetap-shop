@@ -28,6 +28,7 @@ If you only need the server, run `npm run build` once and then `php artisan serv
 | seller | /seller | Also a customer. Owns the "Santos Home Bakery" shop (active) |
 | logistics | /logistics | Owner of the "Onetap Express" partner (OTX), which covers Quezon City |
 | rider | /rider | Active rider under Onetap Express |
+| hub@onetap.test | /hub | Sorting Facility staff at "Onetap Tuguegarao Sorting Facility" (TUG-HUB). While this facility is active, new parcels use the hub flow |
 
 ## Phase 1 — done (2026-11-15)
 
@@ -562,6 +563,31 @@ If you only need the server, run `npm run build` once and then `php artisan serv
 - Rate: Admin → Settings → Finance → Seller admin fee (default 5.61).
 - Testing: 364 tests pass, including `OrderPricingTest` and an end-to-end check: ₱1,000 products + ₱59 rider fee = ₱1,059 paid by the customer and collected as COD; the seller earns ₱943.90 after the ₱56.10 admin fee.
 - There is no order-editing feature, so "recalculate on edit" has nothing to hook into yet; any future edit flow must call `OrderPricingService::quote()` again.
+
+## Parcel custody workflow — done (2026-12-08)
+
+- Hub flow: seller ready → hub assigns a pickup rider → rider scans the waybill at the shop → facility scans it in → hub assigns a delivery rider (covering partners first) → rider scans it out → out for delivery → delivered with proof and COD → customer confirms.
+- COD: rider → partner (confirmed by the partner) → Onetap (confirmed by an admin). COD seller earnings are released only after the admin confirms.
+- Migrations `2026_12_08_100000_create_parcel_custody_tables` and `2026_12_08_110000_create_partner_remittances` applied to `onetap-shop` (additive only). The first run of the first migration hit MySQL's 64-character index name limit part-way through. The migration was made resumable and rerun; nothing was dropped.
+- Testing: 391 tests pass (`tests/Feature/Custody/*`, including `HubEndToEndTest` with the ₱1,100 COD example). `npm run build` succeeds.
+- Not verified: camera QR scanning on a real phone. It needs HTTPS or localhost, so use the typed-code fallback on a LAN IP. The mobile API has no scan or settlement endpoints yet.
+
+## Order tracking stages — done (2026-12-08)
+
+- Stages are worked out from the stored statuses by `App\Support\OrderTracking`, so they are never stored and cannot drift from the scans. The tab filters use the same rules: `SellerOrder::inTab()` and `Shipment::inTab()`.
+- Testing: 392 tests pass. On MySQL, the customer's My Purchases page shows the new tabs and stage badges, and the order page shows the four-step tracker.
+
+## Pickup assignment control — done (2026-12-08)
+
+- The logistics admin is the logistics partner owner (`/logistics`). Pickup requests go to the partner whose service area covers the shop's pickup barangay. Uncovered requests are routed by an admin.
+- Enforced in `HubDispatchService::assignPickup/unassign`, `CustodyService::plan` and the logistics controllers (web and API), not only by hiding buttons.
+- Existing hub-flow parcels in the local database that are still Pending Pickup were created before this change and have no pickup partner. An admin must route each one (Admin → Logistics → Shipments) before a logistics admin can assign it. No data was changed automatically.
+- Testing: 400 tests pass. The logistics and rider screens were not checked in the browser (the in-app browser is signed in as the customer); their data is covered by the feature tests.
+
+## Waybill QR camera / upload — done (2026-12-08)
+
+- Both capture methods post the decoded code to the same preview and confirm endpoints. Only `method` differs, and it is recorded.
+- Not verified in a browser: decoding an uploaded image. The scan page needs a rider or facility sign-in, and the in-app browser is signed in as the customer. The server side is covered by tests. Try it once on a phone with a printed waybill and a screenshot.
 
 ## Known issues / notes
 

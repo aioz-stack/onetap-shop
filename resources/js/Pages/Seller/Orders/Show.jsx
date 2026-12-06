@@ -3,7 +3,7 @@ import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
 import { formatAddress } from '../../../Components/store/AddressForm';
 import PriceBreakdown, { SellerEarningBreakdown } from '../../../Components/store/PriceBreakdown';
-import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
+import { Card, DataTable, PageHeader, StatusBadge, TrackingBadge, TrackingProgress } from '../../../Components/ui';
 import SellerLayout from '../../../Layouts/SellerLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
 
@@ -13,7 +13,7 @@ export default function Show({ order }) {
       <Head title={order.reference} />
       <PageHeader
         title={order.reference}
-        description={<span className="inline-flex items-center gap-2"><StatusBadge status={order.status} /> Placed {formatDateTime(order.placed_at)} · {order.payment_method.toUpperCase()}</span>}
+        description={<span className="inline-flex items-center gap-2"><TrackingBadge tracking={order.tracking} status={order.status} /> Placed {formatDateTime(order.placed_at)} · {order.payment_method.toUpperCase()}</span>}
         breadcrumbs={[{ label: 'Orders', href: '/seller/orders' }, { label: order.reference }]}
         actions={
           <>
@@ -26,6 +26,12 @@ export default function Show({ order }) {
         }
       />
       {order.cancelled_reason && <p className="mb-5 rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700 dark:bg-error-500/10 dark:text-error-500">{order.cancelled_reason}</p>}
+
+      {order.tracking?.stage && (
+        <Card className="mb-6">
+          <TrackingProgress tracking={order.tracking} />
+        </Card>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title="Items to pack" className="xl:col-span-2" bodyClassName="">
@@ -62,14 +68,14 @@ export default function Show({ order }) {
               ]}
             />
           </Card>
-          <Card title="Shipment">
+          <Card title="Shipment" actions={order.shipment && <Link href={order.shipment.waybill_url} className="text-sm font-medium text-brand-600">Print waybill</Link>}>
             {order.shipment ? (
               <DetailList
                 columns={1}
                 items={[
                   { label: 'Tracking', value: <span className="font-mono">{order.shipment.tracking_number}</span> },
-                  { label: 'Status', value: <StatusBadge status={order.shipment.status} /> },
-                  { label: 'Logistics partner', value: order.shipment.partner ?? 'Waiting for assignment' },
+                  { label: 'Status', value: <StatusBadge status={order.shipment.status} label={order.shipment.status_label} /> },
+                  { label: 'Logistics partner', value: order.shipment.partner ?? 'Assigned by the sorting facility' },
                 ]}
               />
             ) : (

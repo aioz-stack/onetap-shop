@@ -18,11 +18,21 @@ class RiderCollection extends Model
         'shipment_id',
         'rider_profile_id',
         'rider_remittance_id',
+        'partner_remittance_id',
         'amount_due',
         'amount_collected',
         'collected_at',
+        'settled_at',
         'status',
     ];
+
+    /**
+     * @return BelongsTo<PartnerRemittance, $this>
+     */
+    public function partnerRemittance(): BelongsTo
+    {
+        return $this->belongsTo(PartnerRemittance::class);
+    }
 
     /**
      * @return array<string, string>
@@ -33,6 +43,7 @@ class RiderCollection extends Model
             'amount_due' => 'decimal:2',
             'amount_collected' => 'decimal:2',
             'collected_at' => 'datetime',
+            'settled_at' => 'datetime',
             'status' => CollectionStatus::class,
         ];
     }

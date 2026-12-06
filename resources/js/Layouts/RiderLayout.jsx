@@ -37,7 +37,7 @@ export default function RiderLayout({ title, children }) {
         aria-label="Rider navigation"
         className="fixed inset-x-0 bottom-0 z-9999 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-gray-800 dark:bg-gray-900"
       >
-        <ul className="mx-auto grid max-w-2xl grid-cols-4">
+        <ul className="mx-auto grid max-w-2xl grid-cols-5">
           {riderTabs.map((tab) => {
             const active = isActivePath(url, tab);
             const badge = tab.badge ? counts[tab.badge] : 0;

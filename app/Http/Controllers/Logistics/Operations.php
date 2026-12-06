@@ -139,6 +139,7 @@ class Operations extends LogisticsController
                 ->withQueryString()
                 ->through(fn (RiderRemittance $remittance) => [
                     'id' => $remittance->id,
+                    'reference' => $remittance->reference,
                     'rider' => $remittance->rider?->user?->name,
                     'remittance_date' => $remittance->remittance_date?->toDateString(),
                     'collections_count' => $remittance->collections_count,

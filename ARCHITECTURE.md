@@ -178,6 +178,22 @@ Money (all `DECIMAL(14,2)`, currency PHP):
    hold period (setting).
 5. Seller withdrawals draw from available balance → admin approves/pays.
 
+### Hub flow and custody chain (2026-12-08)
+
+When an active `sorting_facilities` row exists, new shipments get `flow = hub`. Otherwise they keep the direct partner flow above.
+
+```
+ready_for_pickup ─(hub assigns pickup rider)→ pickup_assigned ─(rider scans QR at shop)→ picked_up
+ ─(facility staff scan)→ received_at_facility ─(hub assigns delivery rider)→ delivery_assigned
+ ─(rider scans QR at facility)→ with_delivery_rider → out_for_delivery → delivered (proof + COD)
+failures: delivery_attempted / customer_unavailable / failed_delivery / refused ─(facility scan)→ returned_to_facility
+          → re-dispatch, or return_to_seller (restock)
+```
+
+- `CustodyService` is the only way custody changes by scan. It resolves the QR payload `ONETAP-WB:{tracking}:{token}` (`hash_equals`), plans the next stage for this scanner, then in one transaction with `lockForUpdate` appends a `parcel_custody_transfers` row. It also updates the shipment's `custodian` morph (Shop / RiderProfile / SortingFacility / customer User), moves the status, and writes the audit log and notifications. A repeat scan is refused, so scans are idempotent.
+- `HubDispatchService` assigns and unassigns pickup and delivery riders (any active partner; covering partners first) and returns parcels to sellers.
+- COD settlement: `rider_collections.status` goes `collected → remitted` (partner confirms the rider remittance) `→ remitted_to_admin` (an admin confirms the `partner_remittances` row; ledger `cod_settlement`). `EarningsService::releaseDue` skips COD orders until then.
+
 ## 6. Payments (future-ready)
 
 `payments` stores `method` (`cod` now; `gcash`, `maya`, `card` later), `provider`, `provider_ref`,

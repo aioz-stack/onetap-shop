@@ -2,6 +2,82 @@
 
 ## [Unreleased]
 
+### 2026-12-08 — Waybill QR: camera scan or image upload
+
+**Added**
+- The Scan Waybill page has two options: **Scan QR Code** (live camera) and **Upload QR Code** (JPG, JPEG, PNG or WEBP up to 10 MB from the gallery or files). An upload shows a "Reading the QR code…" indicator, and an image with no readable code gets a clear error and a retry option. Typing the code stays as a fallback.
+- Uploaded images are decoded in the browser by the same library as the camera. The decoded code then goes to the same server endpoints (`/rider/scan/preview` and `/rider/scan`), so screenshots and uploads get exactly the same order, stage, assignment and duplicate checks. The image is never trusted or stored.
+- Pickup confirmation screen: order ID, tracking number, seller name and phone, full pickup address, parcel contents and COD, then a **Confirm Parcel Pickup** button. A success card shows the time and capture method.
+- The capture method (`scan` camera, `upload` image, `manual` typed) is saved on the custody transfer and in the `parcel.pickup_confirmed` and `parcel.scan_rejected` log entries. Any other value is rejected.
+- Waybills of cancelled or refunded orders are rejected as no longer valid.
+- Logistics dashboard: "Picked up today" shows each confirmed pickup with rider, rider ID, time and capture method. The shipment page names the capture method.
+
+**Tests**
+- Camera and upload run through the same test as a dataset: refusals, preview contents, confirmation records, duplicate refusal and the dashboard update. Also covered: unknown methods and cancelled-order waybills. Full suite: 403 passed.
+
+### 2026-12-08 — Pickup requests assigned only by the Logistics Admin
+
+**Changed**
+- When a seller marks an order Ready for Pickup (sorting-facility flow), a pickup request is created and routed to the logistics partner covering the seller's pickup barangay (`shipments.pickup_partner_id`). It stays Pending until a rider is assigned. If no partner covers the area, admins are alerted and route it from Admin → Logistics → Shipments.
+- Only that partner's logistics admin (the `/logistics` owner) can assign, reassign or remove the pickup rider, from Pickup monitoring or the shipment page (web and API), and only to one of its own active riders. Sorting facility staff no longer assign pickup riders (`/hub/parcels/{id}/pickup-rider` was removed); they still dispatch delivery riders. After pickup the partner can only view the parcel.
+- Riders cannot claim or drop a pickup. "Decline" on a hub pickup became "Can't make it": the job stays assigned and the logistics admin is told to reassign it.
+- The waybill scan confirms a pickup only for the currently assigned rider, whose account must be active and belong to the request's partner. Wrong-rider, unassigned, duplicate and unknown-code scans are refused.
+
+**Added**
+- Assignment notification to the rider: order ID, tracking number, seller name and phone, full pickup address, parcel items, COD and pickup instructions (also as structured data for the apps).
+- Activity log entries:
+  - `parcel.pickup_requested`
+  - `parcel.pickup_rider_assigned`, `parcel.pickup_rider_reassigned`, `parcel.pickup_rider_unassigned`
+  - `parcel.pickup_assignment_denied`, `parcel.pickup_rider_unavailable`
+  - `parcel.pickup_confirmed` (rider, assignment, picked-up time)
+  - `parcel.scan_rejected` (reason; the waybill token is never logged)
+- Logistics dashboard "Pickup monitoring" (pending first, assigned rider, Assign / Reassign). The shipment page shows who confirmed the pickup and when.
+
+**Tests**
+- `PickupAssignmentTest` (8 tests), plus updated custody and end-to-end tests. Full suite: 400 passed.
+
+### 2026-12-08 — Order tracking stages: To Ship → Sorting Facility → Out for Delivery → Successfully Delivered
+
+**Added**
+- `App\Support\OrderTracking`: the one mapping from order status and parcel status to a tracking stage. It has no stored column, so it always matches the QR custody scans:
+  - **To Ship**: until the pickup rider scans the waybill.
+  - **Sorting Facility**: from the pickup scan through the facility scan-in, sorting and delivery-rider assignment. The detail line says whether the parcel is on its way or received; it counts as received only after the facility scans it in.
+  - **Out for Delivery**: from the delivery rider's scan-out, including failed attempts.
+  - **Successfully Delivered**: after delivery with proof and COD.
+  - Direct-flow parcels skip the Sorting Facility stage.
+- Every order and parcel payload has a `tracking` field: customer orders (web and API), seller and admin order lists and details, seller API, rider jobs (web and API), logistics shipments, and hub parcels.
+- Order tabs (customer, seller, admin; web and API): Sorting Facility, Out for Delivery and Delivered replace Shipping. `?tab=shipping` still works for older links and apps.
+- Stage count cards on the admin, seller, logistics, sorting facility and rider dashboards. The customer order page shows a four-step tracker with the current scan detail. The customer history adds the facility steps (arrived at, left, back at the sorting facility).
+- Sorting facility "Incoming parcels" tab: parcels picked up and scanned by the rider that the facility has not yet scanned in.
+- Logistics shipment tabs cover hub statuses, including a Sorting Facility tab. A partner also sees the hub parcels its riders picked up, read-only, because the facility dispatches them.
+
+**Tests**
+- `HubEndToEndTest`: the stage is checked on the customer, seller, admin, facility, rider and logistics pages after each scan. Full suite: 392 passed.
+
+### 2026-12-08 — Parcel custody workflow: QR waybills, sorting facility, COD settlement to Onetap
+
+**Added**
+- **Sorting facility (hub) role and panel** (`/hub`, role `hub`, label "Sorting Facility"). `sorting_facilities` + staff pivot. Demo: `hub@onetap.test` at "Onetap Tuguegarao Sorting Facility" (TUG-HUB).
+- **QR waybill per parcel**: a unique, unguessable token on every shipment (`ONETAP-WB:{tracking}:{token}`). Printable A6 waybill for sellers (`/seller/orders/{id}/waybill`) and the hub.
+- **Custody chain** (`CustodyService`, append-only `parcel_custody_transfers`): seller → pickup rider (rider scan) → facility (staff scan) → delivery rider (rider scan) → customer (delivery proof). Each scan checks the token, the scanner's assignment, and the stage, so no stage can be skipped. A duplicate scan is refused with a clear message. Row locks keep it idempotent. Camera scan (`qr-scanner`) with a typed-code fallback.
+- **Hub dispatch** (`HubDispatchService`): the hub assigns pickup riders from any active partner, and delivery riders with partners covering the customer's barangay listed first. It can reassign or unassign, take back parcels returned from failed deliveries, and return parcels to the seller (restocks).
+- New shipment statuses: Pickup Assigned, Received at Sorting Facility, Assigned to Delivery Rider, With Delivery Rider, Delivery Attempted, Refused by Customer, Returned to Sorting Facility. Transitions are enforced per flow (`direct` legacy and `hub`).
+- **Partner → Onetap COD settlement** (`partner_remittances`, `PartnerRemittanceService`): partners remit what their riders have remitted and the partner has confirmed. Admins count and confirm it (a mismatch marks it disputed), then collections become "Remitted to Admin" and a `cod_settlement` ledger entry is booked (never counted as revenue).
+- References and printable receipts for rider remittances (`RR-…`) and partner remittances (`PR-…`). Riders can pick which collections to remit.
+- **Admin finance**: COD monitoring (collected, collected today, with riders, with partners, remitted to admin, outstanding, overdue, discrepancies) on Finance and the Dashboard. "COD Remittances" confirm page. "Order Records" per-order table (product price, rider fee, COD, admin fee, seller net, partner, pickup/delivery riders, remittance status) with filters by date, order, seller, rider, partner, status and remittance.
+- Rider COD page: total collected, successful deliveries, total remitted, remaining balance.
+- Notifications for every handover (seller, facility, riders, customer, partner, admins) and audit log `parcel.custody_transferred`.
+
+**Changed**
+- When an active sorting facility exists, new shipments use the hub flow. Otherwise the existing direct partner flow is unchanged.
+- Seller earnings for COD orders are released only after the cash reaches Onetap (collection status `remitted_to_admin`).
+
+**Fixed**
+- Rider job details did not show the customer's order notes (the seller order was loaded without `order_id`).
+
+**Tests**
+- `tests/Feature/Custody/*`: waybill and hub, custody scans (duplicates, wrong scanner, skipped stages), last mile and returns, COD settlement, and `HubEndToEndTest`. That last test runs the full spec example through HTTP: ₱1,000 + ₱100 rider fee = ₱1,100 COD, admin fee ₱56.10, seller net ₱943.90 released after admin settlement. Full suite: 391 passed.
+
 ### 2026-12-07 — Seller-paid admin fee: lifecycle, ledger and dashboards
 
 **Changed**

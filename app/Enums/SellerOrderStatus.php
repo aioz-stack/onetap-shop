@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Support\OrderTracking;
+
 enum SellerOrderStatus: string
 {
     use HasLabel;
@@ -19,20 +21,39 @@ enum SellerOrderStatus: string
     case Refunded = 'refunded';
 
     /**
-     * The order-management tabs shown in the admin and seller panels, mapped to statuses.
+     * The order tabs shown in the admin, seller and customer panels. Sorting Facility and Out for
+     * Delivery split "shipping" by where the parcel is (see App\Support\OrderTracking); apply a tab
+     * with SellerOrder::inTab().
      *
-     * @return array<string, array{label: string, statuses: list<self>}>
+     * @return array<string, array{label: string, statuses: list<self>, stage?: string}>
      */
     public static function tabs(): array
     {
         return [
             'unpaid' => ['label' => 'Unpaid', 'statuses' => [self::Unpaid]],
             'to_ship' => ['label' => 'To Ship', 'statuses' => [self::Pending, self::Processing, self::ReadyForPickup]],
-            'shipping' => ['label' => 'Shipping', 'statuses' => [self::Shipping, self::Delivered]],
+            'sorting_facility' => ['label' => 'Sorting Facility', 'statuses' => [self::Shipping], 'stage' => OrderTracking::SORTING_FACILITY],
+            'out_for_delivery' => ['label' => 'Out for Delivery', 'statuses' => [self::Shipping], 'stage' => OrderTracking::OUT_FOR_DELIVERY],
+            'delivered' => ['label' => 'Delivered', 'statuses' => [self::Delivered]],
             'completed' => ['label' => 'Completed', 'statuses' => [self::Completed]],
             'cancelled' => ['label' => 'Cancelled', 'statuses' => [self::Cancelled]],
             'return_refund' => ['label' => 'Return / Refund', 'statuses' => [self::ReturnRequested, self::Returned, self::Refunded]],
         ];
+    }
+
+    /**
+     * Older tab keys still accepted in links and by API clients, but no longer listed.
+     */
+    public const LEGACY_TABS = [
+        'shipping' => ['label' => 'Shipping', 'statuses' => [self::Shipping, self::Delivered]],
+    ];
+
+    /**
+     * Whether a tab key (current or legacy) exists.
+     */
+    public static function isTab(?string $key): bool
+    {
+        return $key !== null && (array_key_exists($key, self::tabs()) || array_key_exists($key, self::LEGACY_TABS));
     }
 
     /**

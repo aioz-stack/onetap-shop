@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Seller;
 use App\Enums\SellerOrderStatus;
 use App\Models\SellerOrder;
 use App\Services\Ordering\SellerOrderService;
+use App\Support\Waybill;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,18 +19,18 @@ class Orders extends SellerController
     {
         $shop = $this->shop($request);
         $tabs = SellerOrderStatus::tabs();
-        $tab = array_key_exists((string) $request->query('tab'), $tabs) ? $request->query('tab') : null;
+        $tab = SellerOrderStatus::isTab($request->query('tab')) ? $request->query('tab') : null;
         $search = trim((string) $request->query('search'));
         $counts = ['all' => $shop->sellerOrders()->count()];
 
         foreach ($tabs as $key => $definition) {
-            $counts[$key] = $shop->sellerOrders()->whereIn('status', $definition['statuses'])->count();
+            $counts[$key] = $shop->sellerOrders()->inTab($key)->count();
         }
 
         return Inertia::render('Seller/Orders/Index', [
             'orders' => $shop->sellerOrders()
-                ->with(['order:id,order_number,user_id,payment_method,placed_at', 'order.customer:id,name', 'items:id,seller_order_id,product_name,variation_label,quantity', 'shipment:id,seller_order_id,tracking_number,status'])
-                ->when($tab, fn ($query) => $query->whereIn('status', $tabs[$tab]['statuses']))
+                ->with(['order:id,order_number,user_id,payment_method,placed_at', 'order.customer:id,name', 'items:id,seller_order_id,product_name,variation_label,quantity', 'shipment:id,seller_order_id,tracking_number,status,flow'])
+                ->when($tab, fn ($query) => $query->inTab($tab))
                 ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
                     ->where('reference', 'like', "%{$search}%")
                     ->orWhereHas('items', fn ($items) => $items->where('product_name', 'like', "%{$search}%"))
@@ -47,6 +48,7 @@ class Orders extends SellerController
                     'seller_earning' => $order->seller_earning,
                     'payment_method' => $order->order?->payment_method->value,
                     'shipment' => $order->shipment ? ['tracking_number' => $order->shipment->tracking_number, 'status' => $order->shipment->status->value] : null,
+                    'tracking' => $order->tracking(),
                     'placed_at' => $order->order?->placed_at?->toIso8601String(),
                 ]),
             'tabs' => collect($tabs)->map(fn ($definition, $key) => ['key' => $key, 'label' => $definition['label']])->values(),
@@ -65,6 +67,7 @@ class Orders extends SellerController
                 'id' => $order->id,
                 'reference' => $order->reference,
                 'status' => $order->status->value,
+                'tracking' => $order->tracking(),
                 'items_subtotal' => $order->items_subtotal,
                 'admin_fee_rate' => $order->admin_fee_rate,
                 'admin_fee' => $order->admin_fee,
@@ -90,7 +93,9 @@ class Orders extends SellerController
                 'shipment' => $order->shipment ? [
                     'tracking_number' => $order->shipment->tracking_number,
                     'status' => $order->shipment->status->value,
+                    'status_label' => $order->shipment->status->label(),
                     'partner' => $order->shipment->logisticsPartner?->name,
+                    'waybill_url' => "/seller/orders/{$order->id}/waybill",
                 ] : null,
                 'refunds' => $order->refunds->map(fn ($refund) => $refund->only(['id', 'reason', 'details', 'amount']) + ['status' => $refund->status->value]),
                 'can' => [
@@ -122,6 +127,17 @@ class Orders extends SellerController
         $this->orders->cancel($order, $this->shop($request), $request->user(), $validated['reason']);
 
         return back()->with('success', 'Order cancelled and stock released.');
+    }
+
+    /**
+     * Printable waybill with the parcel's QR code. Only exists once the order is ready for pickup.
+     */
+    public function waybill(Request $request, SellerOrder $order): Response
+    {
+        $this->authorizeOrder($request, $order);
+        abort_unless($order->shipment, 404);
+
+        return Inertia::render('Shared/Waybill', ['waybill' => Waybill::data($order->shipment), 'backHref' => "/seller/orders/{$order->id}"]);
     }
 
     private function authorizeOrder(Request $request, SellerOrder $order): void

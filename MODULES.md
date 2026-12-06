@@ -39,4 +39,8 @@ Legend: ⬜ not started · 🟨 in progress · ✅ implemented **and tested**
 | Admin — Platform vouchers | Onetap-funded codes valid in any shop, once per order; net revenue reporting | 8 | ✅ |
 | End-to-end workflow | Order → seller → logistics → rider → delivered → COD → remittance → earnings release → payout, plus refund clawback (automated through every panel's routes in Phase 9) | 8–9 | ✅ |
 | Permissions & security | Route-table permission sweep, security headers, private files, upload checks, rate limits, audits | 9 | ✅ |
+| Sorting facility (hub) | QR waybills, scan-to-transfer custody chain, pickup/delivery rider dispatch, returns to facility and seller, printable waybills | post-9 | ✅ (automated tests; camera scanning not tried on a real phone) |
+| Pickup assignment control | Pickup requests routed to the covering partner; only its logistics admin assigns or reassigns the pickup rider; assigned-rider-only QR pickup confirmation; full activity log | post-9 | ✅ |
+| Order tracking stages | To Ship → Sorting Facility → Out for Delivery → Successfully Delivered, derived from QR scans; tabs, badges and dashboard counts on every panel | post-9 | ✅ |
+| COD settlement chain | Rider → partner → Onetap remittances with references, receipts, admin confirmation, earnings released only after admin settlement; admin COD monitoring and per-order records | post-9 | ✅ |
 | Responsive pass | Every page of every role at 375 / 768 / 1280 px on MySQL (76 pages, all clean) | 9 | ✅ |

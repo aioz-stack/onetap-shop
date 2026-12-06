@@ -37,7 +37,7 @@ class ShipmentStatusService
             $locked = Shipment::query()->lockForUpdate()->findOrFail($shipment->id);
             $current = $locked->status;
 
-            if (! $current->canTransitionTo($next)) {
+            if (! $locked->canMoveTo($next)) {
                 throw ValidationException::withMessages([
                     'status' => "A shipment that is {$current->label()} cannot be marked {$next->label()}.",
                 ]);
@@ -47,6 +47,8 @@ class ShipmentStatusService
 
             match ($next) {
                 ShipmentStatus::PickedUp => $locked->picked_up_at ??= now(),
+                ShipmentStatus::ReceivedAtFacility => $locked->received_at_facility_at ??= now(),
+                ShipmentStatus::DeliveryAttempted, ShipmentStatus::Refused => $locked->attempts++,
                 ShipmentStatus::Delivered => $locked->delivered_at = now(),
                 ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable => $locked->attempts++,
                 default => null,

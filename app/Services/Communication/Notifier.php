@@ -6,12 +6,16 @@ use App\Enums\RoleName;
 use App\Enums\ShipmentStatus;
 use App\Enums\UserStatus;
 use App\Models\LogisticsPartner;
+use App\Models\ParcelCustodyTransfer;
+use App\Models\PartnerRemittance;
 use App\Models\Product;
 use App\Models\Refund;
+use App\Models\RiderProfile;
 use App\Models\RiderRemittance;
 use App\Models\SellerOrder;
 use App\Models\SellerProfile;
 use App\Models\Shipment;
+use App\Models\SortingFacility;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Notifications\Alert;
@@ -132,7 +136,9 @@ class Notifier
 
         match ($status) {
             ShipmentStatus::OutForDelivery => $this->user($customer, new Alert('delivery.out', 'Your rider is on the way', "Order {$order->reference} is out for delivery.".(bccomp((string) $shipment->cod_amount, '0', 2) > 0 ? " Please prepare {$this->money($shipment->cod_amount)}." : ''), "/account/orders/{$order->id}")),
-            ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable => $this->deliveryMissed($shipment, $customer, $note),
+            ShipmentStatus::Delivered => $this->user($customer, new Alert('delivery.done', 'Order delivered', "Order {$order->reference} was delivered. Confirm receipt in My Purchases if everything is in order.", "/account/orders/{$order->id}")),
+            ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable, ShipmentStatus::DeliveryAttempted, ShipmentStatus::Refused => $this->deliveryMissed($shipment, $customer, $note),
+            ShipmentStatus::ReturnedToSeller => $this->user($order?->shop?->sellerProfile?->user, new Alert('parcel.returned_to_seller', 'Parcel returned to you', "{$shipment->tracking_number} ({$order?->reference}) is being returned to your shop.".($note ? " {$note}" : ''), "/seller/orders/{$order?->id}")),
             default => null,
         };
     }
@@ -142,6 +148,15 @@ class Notifier
         $order = $shipment->sellerOrder;
         $this->user($customer, new Alert('delivery.failed', 'We missed you', "The rider could not deliver order {$order->reference}".($note ? ": {$note}" : '.').' They will try again or contact you.', "/account/orders/{$order->id}"));
         $this->user($shipment->logisticsPartner?->owner, new Alert('delivery.failed', 'Delivery attempt failed', "{$shipment->tracking_number}: ".($note ?: $shipment->status->label()), "/logistics/shipments/{$shipment->id}"));
+
+        if ($shipment->isHubFlow()) {
+            $this->facility($shipment->sortingFacility, new Alert('delivery.failed', $shipment->status->label(), "{$shipment->tracking_number}: ".($note ?: $shipment->status->label()).'. It must come back to the facility if it cannot be delivered.', "/hub/parcels/{$shipment->id}"));
+        }
+    }
+
+    public function hubJobDeclined(Shipment $shipment, User $rider, string $reason): void
+    {
+        $this->facility($shipment->sortingFacility, new Alert('job.declined', 'Rider declined a job', "{$rider->name} declined {$shipment->tracking_number}: {$reason}. Assign another rider.", "/hub/parcels/{$shipment->id}"));
     }
 
     // ---------------------------------------------------------------- logistics and riders
@@ -149,6 +164,55 @@ class Notifier
     public function shipmentRouted(Shipment $shipment, LogisticsPartner $partner): void
     {
         $this->user($partner->owner, new Alert('shipment.new', 'New pickup request', "{$shipment->tracking_number} is ready for pickup at ".($shipment->pickup_address['name'] ?? 'the shop').'. Assign a rider.', "/logistics/shipments/{$shipment->id}"));
+    }
+
+    /**
+     * A new pickup request: the covering partner's logistics admin must assign a rider; the facility knows it is coming.
+     */
+    public function parcelReadyForPickup(Shipment $shipment, SortingFacility $facility, ?LogisticsPartner $partner = null): void
+    {
+        $at = ($shipment->pickup_address['name'] ?? 'the shop').' ('.($shipment->pickup_address['barangay'] ?? '').')';
+
+        if ($partner) {
+            $this->user($partner->owner, new Alert('pickup.requested', 'New pickup request', "{$shipment->tracking_number} is packed at {$at}. Assign one of your riders to collect it.", "/logistics/shipments/{$shipment->id}"));
+        }
+
+        $this->facility($facility, new Alert('parcel.ready', 'Parcel ready for pickup', "{$shipment->tracking_number} is packed at {$at}. ".($partner ? "{$partner->name} will assign the pickup rider." : 'No logistics partner covers the pickup address yet.'), "/hub/parcels/{$shipment->id}"));
+    }
+
+    /**
+     * The assigned pickup rider says they cannot make it. The job stays theirs until the logistics admin reassigns it.
+     */
+    public function pickupRiderUnavailable(Shipment $shipment, User $rider, string $reason): void
+    {
+        $partner = $shipment->pickupPartner;
+        $this->user($partner?->owner, new Alert('pickup.rider_unavailable', 'Pickup rider cannot make it', "{$rider->name} cannot collect {$shipment->tracking_number}: {$reason}. Reassign the pickup.", "/logistics/shipments/{$shipment->id}"));
+    }
+
+    /**
+     * Each custody handover tells the people who care: seller and admins at pickup, the pickup rider at
+     * the facility, facility staff when a delivery rider takes the parcel out.
+     */
+    public function custodyTransferred(Shipment $shipment, ParcelCustodyTransfer $transfer, $from): void
+    {
+        $shipment->loadMissing(['sellerOrder.shop.sellerProfile.user', 'sortingFacility']);
+        $order = $shipment->sellerOrder;
+        $facility = $shipment->sortingFacility;
+        $by = $transfer->scanner?->name ?? 'a rider';
+
+        match ($transfer->stage) {
+            ShipmentStatus::PickedUp->value => [
+                $this->user($order?->shop?->sellerProfile?->user, new Alert('parcel.picked_up', 'Parcel picked up', "{$by} collected {$shipment->tracking_number} ({$order?->reference}) and is taking it to {$facility?->name}.", "/seller/orders/{$order?->id}")),
+                $this->admins('notify_parcel_custody', new Alert('parcel.picked_up', 'Parcel picked up', "{$shipment->tracking_number} left {$order?->shop?->name} with {$by}.", "/hub/parcels/{$shipment->id}")),
+            ],
+            ShipmentStatus::ReceivedAtFacility->value => [
+                $this->user($from instanceof RiderProfile ? $from->user : null, new Alert('parcel.received', 'Parcel received at facility', "{$facility?->name} received {$shipment->tracking_number} from you. It is no longer in your custody.", '/rider/deliveries')),
+                $this->admins('notify_parcel_custody', new Alert('parcel.received', 'Parcel received at facility', "{$shipment->tracking_number} was scanned in at {$facility?->name}.", "/hub/parcels/{$shipment->id}")),
+            ],
+            ShipmentStatus::WithDeliveryRider->value => $this->facility($facility, new Alert('parcel.dispatched', 'Parcel left with delivery rider', "{$by} scanned out {$shipment->tracking_number} for delivery to ".($shipment->dropoff_address['barangay'] ?? 'the customer').'.', "/hub/parcels/{$shipment->id}")),
+            ShipmentStatus::ReturnedToFacility->value => $this->user($from instanceof RiderProfile ? $from->user : null, new Alert('parcel.returned', 'Parcel returned to facility', "{$facility?->name} received {$shipment->tracking_number} back from you.", '/rider/deliveries')),
+            default => null,
+        };
     }
 
     public function riderDeclined(Shipment $shipment, User $rider, string $reason): void
@@ -164,6 +228,22 @@ class Notifier
     public function remittanceSubmitted(RiderRemittance $remittance): void
     {
         $this->user($remittance->logisticsPartner?->owner, new Alert('remittance.submitted', 'Cash remittance to count', "{$remittance->rider?->user?->name} remitted {$this->money($remittance->remitted_amount)}.", '/logistics/remittances'));
+    }
+
+    public function partnerRemittanceSubmitted(PartnerRemittance $remittance): void
+    {
+        $this->admins('notify_partner_remittances', new Alert('partner_remittance.submitted', 'COD remittance to confirm', "{$remittance->logisticsPartner?->name} remitted {$this->money($remittance->remitted_amount)} ({$remittance->reference}). Count it and confirm.", '/admin/finance/cod-remittances'));
+    }
+
+    public function partnerRemittanceReviewed(PartnerRemittance $remittance): void
+    {
+        $confirmed = $remittance->status->value === 'confirmed';
+        $this->user($remittance->logisticsPartner?->owner, new Alert(
+            $confirmed ? 'partner_remittance.confirmed' : 'partner_remittance.disputed',
+            $confirmed ? 'COD remittance confirmed' : 'COD remittance disputed',
+            $confirmed ? "Onetap confirmed {$this->money($remittance->remitted_amount)} ({$remittance->reference})." : "Onetap counted a difference of {$this->money(abs((float) $remittance->discrepancy))} on {$remittance->reference}. Please contact finance.",
+            '/logistics/settlements',
+        ));
     }
 
     public function remittanceReviewed(RiderRemittance $remittance): void
@@ -187,6 +267,20 @@ class Notifier
 
         $alert->mail = (bool) $this->settings->get('notifications', 'email_users', false);
         $this->dispatch(fn () => $user->notify($alert));
+    }
+
+    /**
+     * Everyone working at a sorting facility.
+     */
+    private function facility(?SortingFacility $facility, Alert $alert): void
+    {
+        if (! $facility) {
+            return;
+        }
+
+        $this->dispatch(function () use ($facility, $alert) {
+            Notification::send($facility->staff()->where('status', UserStatus::Active)->get(), $alert);
+        });
     }
 
     private function admins(string $toggle, Alert $alert): void

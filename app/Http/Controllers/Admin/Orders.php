@@ -18,7 +18,7 @@ class Orders extends Controller
     public function index(Request $request): Response
     {
         $tabs = SellerOrderStatus::tabs();
-        $tab = array_key_exists((string) $request->query('tab'), $tabs) ? $request->query('tab') : null;
+        $tab = SellerOrderStatus::isTab($request->query('tab')) ? $request->query('tab') : null;
         $search = trim((string) $request->query('search'));
         $from = $request->date('from');
         $to = $request->date('to');
@@ -26,13 +26,13 @@ class Orders extends Controller
         $counts = ['all' => SellerOrder::query()->count()];
 
         foreach ($tabs as $key => $definition) {
-            $counts[$key] = SellerOrder::query()->whereIn('status', $definition['statuses'])->count();
+            $counts[$key] = SellerOrder::query()->inTab($key)->count();
         }
 
         $orders = SellerOrder::query()
-            ->with(['order:id,order_number,user_id,payment_method,payment_status', 'order.customer:id,name', 'shop:id,name'])
+            ->with(['order:id,order_number,user_id,payment_method,payment_status', 'order.customer:id,name', 'shop:id,name', 'shipment:id,seller_order_id,status,flow'])
             ->withCount('items')
-            ->when($tab, fn ($query) => $query->whereIn('status', $tabs[$tab]['statuses']))
+            ->when($tab, fn ($query) => $query->inTab($tab))
             ->when($from, fn ($query) => $query->whereDate('created_at', '>=', $from))
             ->when($to, fn ($query) => $query->whereDate('created_at', '<=', $to))
             ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
@@ -52,6 +52,7 @@ class Orders extends Controller
                 'items_count' => $order->items_count,
                 'total' => $order->total,
                 'status' => $order->status->value,
+                'tracking' => $order->tracking(),
                 'payment_method' => $order->order?->payment_method->value,
                 'payment_status' => $order->order?->payment_status->value,
                 'created_at' => $order->created_at?->toIso8601String(),
@@ -85,6 +86,7 @@ class Orders extends Controller
                 'id' => $order->id,
                 'reference' => $order->reference,
                 'status' => $order->status->value,
+                'tracking' => $order->tracking(),
                 'items_subtotal' => $order->items_subtotal,
                 'admin_fee_rate' => $order->admin_fee_rate,
                 'admin_fee' => $order->admin_fee,
@@ -123,6 +125,7 @@ class Orders extends Controller
                 'shipment' => $order->shipment ? [
                     'tracking_number' => $order->shipment->tracking_number,
                     'status' => $order->shipment->status->value,
+                    'status_label' => $order->shipment->status->label(),
                     'partner' => $order->shipment->logisticsPartner?->name,
                     'rider' => $order->shipment->assignments->sortByDesc('id')->first()?->rider?->user?->name,
                     'delivery_fee' => $order->shipment->delivery_fee,

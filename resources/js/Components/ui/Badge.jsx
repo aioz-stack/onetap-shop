@@ -51,6 +51,18 @@ const statusTones = {
   failed_delivery: 'error',
   customer_unavailable: 'error',
   returned_to_seller: 'error',
+  pickup_assigned: 'info',
+  received_at_facility: 'info',
+  delivery_assigned: 'warning',
+  with_delivery_rider: 'brand',
+  delivery_attempted: 'warning',
+  refused: 'error',
+  returned_to_facility: 'warning',
+  to_ship: 'warning',
+  sorting_facility: 'info',
+  remitted_to_admin: 'success',
+  not_collected: 'gray',
+  prepaid: 'gray',
   discrepancy: 'error',
   disputed: 'error',
   collected: 'info',
@@ -69,6 +81,6 @@ export default function Badge({ tone = 'gray', className = '', children }) {
   );
 }
 
-export function StatusBadge({ status }) {
-  return <Badge tone={statusTones[status] ?? 'gray'}>{headline(status)}</Badge>;
+export function StatusBadge({ status, label }) {
+  return <Badge tone={statusTones[status] ?? 'gray'}>{label ?? headline(status)}</Badge>;
 }

@@ -22,6 +22,7 @@ class Finance extends Controller
 
         return Inertia::render('Admin/Finance/Overview', [
             'allTime' => $this->reports->summary(),
+            'cod' => $this->reports->cod(),
             'thisMonth' => end($monthly),
             'monthly' => $monthly,
         ]);

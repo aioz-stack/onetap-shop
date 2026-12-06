@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import AppIcon from '../AppIcon';
-import { StatusBadge } from '../ui';
+import { StatusBadge, TrackingBadge } from '../ui';
 import { formatDateTime, formatMoney } from '../../lib/format';
 
 /**
@@ -21,7 +21,10 @@ export default function JobCard({ job }) {
             {job.job_type === 'delivery' ? 'Redelivery' : 'Pickup & delivery'} · {formatDateTime(job.assigned_at)}
           </p>
         </div>
-        <StatusBadge status={job.open ? job.status : job.job_status === 'completed' ? job.status : job.job_status} />
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <StatusBadge status={job.open ? job.status : job.job_status === 'completed' ? job.status : job.job_status} />
+          {job.tracking?.stage && <TrackingBadge tracking={job.tracking} />}
+        </span>
       </div>
 
       <div className="mt-3 space-y-1.5 text-sm">

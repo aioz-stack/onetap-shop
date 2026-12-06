@@ -2,19 +2,20 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import AppIcon from '../../../Components/AppIcon';
 import PriceBreakdown from '../../../Components/store/PriceBreakdown';
-import { Button, Card, Checkbox, FormField, Modal, Select, StatusBadge, Textarea, TextInput } from '../../../Components/ui';
+import { Button, Card, Checkbox, FormField, Modal, Select, StatusBadge, Textarea, TextInput, TrackingBadge } from '../../../Components/ui';
 import RiderLayout from '../../../Layouts/RiderLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
-import { FLOW, NOTE_REQUIRED, STEP_LABELS, addressLine, currentPosition, mapsUrl } from '../../../lib/rider';
+import { BAD_STEPS, FLOW, HUB_FLOW, NOTE_REQUIRED, STEP_LABELS, addressLine, currentPosition, mapsUrl } from '../../../lib/rider';
 
 const RELATIONS = ['Self', 'Family member', 'Housemate', 'Guard / receptionist', 'Neighbor', 'Other'].map((value) => ({ value, label: value }));
 
-function Progress({ status }) {
-  const index = FLOW.indexOf(status);
+function Progress({ status, flow }) {
+  const steps = flow === 'hub' ? HUB_FLOW : FLOW;
+  const index = steps.indexOf(status);
 
   return (
     <ol className="flex items-center gap-1" aria-label="Delivery progress">
-      {FLOW.map((step, position) => (
+      {steps.map((step, position) => (
         <li key={step} title={headline(step)} className={`h-1.5 flex-1 rounded-full ${index >= position ? 'bg-brand-500' : 'bg-gray-200 dark:bg-gray-800'}`} />
       ))}
     </ol>
@@ -51,13 +52,16 @@ function Place({ title, icon, name, phone, address, highlight }) {
 function NoteDialog({ job, step, onClose }) {
   const form = useForm({ status: step, note: '', lat: '', lng: '' });
   const required = NOTE_REQUIRED.includes(step);
-  const title = step === 'declined' ? 'Decline this job?' : STEP_LABELS[step];
+  const reporting = step === 'declined' && job.decline_mode === 'report';
+  const title = reporting ? "Tell your logistics admin you can't make it?" : step === 'declined' ? 'Decline this job?' : STEP_LABELS[step];
   const placeholders = {
     declined: 'e.g. motorcycle broke down, too far from my area',
     failed_delivery: 'e.g. wrong address, refused the parcel',
     customer_unavailable: 'e.g. nobody home, phone unanswered after 3 calls',
     returned_to_seller: 'e.g. customer refused after two attempts',
     rescheduled: 'e.g. customer asked for tomorrow afternoon',
+    delivery_attempted: 'e.g. gate locked, will try again this afternoon',
+    refused: 'e.g. customer no longer wants the item',
   };
   const submit = async () => {
     const position = await currentPosition(5000);
@@ -73,7 +77,7 @@ function NoteDialog({ job, step, onClose }) {
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant={['declined', 'failed_delivery', 'customer_unavailable', 'returned_to_seller'].includes(step) ? 'danger' : 'primary'} loading={form.processing} disabled={required && !form.data.note.trim()} onClick={submit}>
+          <Button variant={['declined', ...BAD_STEPS].includes(step) ? 'danger' : 'primary'} loading={form.processing} disabled={required && !form.data.note.trim()} onClick={submit}>
             Confirm
           </Button>
         </>
@@ -83,6 +87,7 @@ function NoteDialog({ job, step, onClose }) {
         {(id) => <Textarea id={id} rows={3} value={form.data.note} placeholder={placeholders[step]} onChange={(event) => form.setData('note', event.target.value)} />}
       </FormField>
       {step === 'returned_to_seller' && <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">Only confirm once you have handed the parcel back to the shop.</p>}
+      {reporting && <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">The pickup stays assigned to you until your logistics admin reassigns it. Only they can change the rider.</p>}
     </Modal>
   );
 }
@@ -151,7 +156,7 @@ export default function Show({ job, onShift }) {
   const [step, setStep] = useState(null);
   const [delivering, setDelivering] = useState(false);
   const [busy, setBusy] = useState(false);
-  const pickupStage = ['assigned', 'accepted', 'arrived_at_pickup'].includes(job.status);
+  const pickupStage = ['assigned', 'accepted', 'arrived_at_pickup', 'pickup_assigned'].includes(job.status) || (job.flow === 'hub' && job.job_type === 'pickup');
   const [primary, ...others] = job.next_steps;
 
   const run = async (next) => {
@@ -182,9 +187,13 @@ export default function Show({ job, onShift }) {
             <p className="truncate font-mono text-base font-semibold text-gray-800 dark:text-white/90">{job.tracking_number}</p>
             <p className="text-xs text-gray-500 dark:text-gray-400">{job.shop} · assigned {formatDateTime(job.assigned_at)}</p>
           </div>
-          <StatusBadge status={job.status} />
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            <StatusBadge status={job.status} />
+            <TrackingBadge tracking={job.tracking} />
+          </span>
         </div>
-        <div className="mt-4"><Progress status={job.status} /></div>
+        <div className="mt-4"><Progress status={job.status} flow={job.flow} /></div>
+        {job.tracking?.detail && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{job.tracking.detail}</p>}
         <div className="mt-4 flex items-end justify-between">
           <span className="text-sm text-gray-500 dark:text-gray-400">{Number(job.cod_amount) > 0 ? 'Cash to collect' : 'Prepaid order'}</span>
           <span className="text-2xl font-semibold text-gray-800 dark:text-white/90">{Number(job.cod_amount) > 0 ? formatMoney(job.cod_amount) : '₱0.00'}</span>
@@ -205,17 +214,26 @@ export default function Show({ job, onShift }) {
         </div>
       )}
 
+      {job.scan_hint && (
+        <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
+          <p>{job.scan_hint}</p>
+          {['pickup_assigned', 'delivery_assigned'].includes(job.status) && <Button size="sm" className="mt-2" href="/rider/scan">Scan waybill</Button>}
+        </div>
+      )}
+
+      {job.notes && <p className="mt-4 rounded-xl bg-gray-100 px-4 py-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300"><span className="font-medium">Delivery instructions:</span> {job.notes}</p>}
+
       {job.open && onShift && (primary || job.can_decline) && !delivering && (
         <div className="mt-4 space-y-2">
           {primary && <Button size="lg" className="w-full" loading={busy} onClick={() => run(primary)}>{STEP_LABELS[primary]}</Button>}
           {(others.length > 0 || job.can_decline) && (
             <div className="grid grid-cols-2 gap-2">
               {others.map((next) => (
-                <Button key={next} variant="secondary" className={['failed_delivery', 'customer_unavailable', 'returned_to_seller'].includes(next) ? '!text-error-600' : ''} disabled={busy} onClick={() => run(next)}>
+                <Button key={next} variant="secondary" className={BAD_STEPS.includes(next) ? '!text-error-600' : ''} disabled={busy} onClick={() => run(next)}>
                   {STEP_LABELS[next]}
                 </Button>
               ))}
-              {job.can_decline && <Button variant="secondary" className="!text-error-600" disabled={busy} onClick={() => setStep('declined')}>Decline job</Button>}
+              {job.can_decline && <Button variant="secondary" className="!text-error-600" disabled={busy} onClick={() => setStep('declined')}>{job.decline_mode === 'report' ? "Can't make it" : 'Decline job'}</Button>}
             </div>
           )}
         </div>

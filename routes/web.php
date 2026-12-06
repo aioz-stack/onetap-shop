@@ -7,8 +7,10 @@ use App\Http\Controllers\Auth\Register;
 use App\Http\Controllers\CRUD;
 use App\Http\Controllers\Customer;
 use App\Http\Controllers\Dashboard;
+use App\Http\Controllers\Hub;
 use App\Http\Controllers\Logistics;
 use App\Http\Controllers\NotificationsController;
+use App\Http\Controllers\ParcelScan;
 use App\Http\Controllers\Rider;
 use App\Http\Controllers\Seller;
 use Illuminate\Support\Facades\Route;
@@ -160,6 +162,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('reports', [Admin\Finance::class, 'reports'])->name('reports');
             Route::get('reports/export', [Admin\Finance::class, 'exportReport'])->name('reports.export');
 
+            Route::get('orders', [Admin\OrderRecords::class, 'index'])->name('orders');
+            Route::get('cod-remittances', [Admin\CodRemittances::class, 'index'])->name('cod-remittances.index');
+            Route::post('cod-remittances/{remittance}/confirm', [Admin\CodRemittances::class, 'confirm'])->name('cod-remittances.confirm');
+            Route::get('cod-remittances/{remittance}/receipt', [Admin\CodRemittances::class, 'receipt'])->name('cod-remittances.receipt');
+
             Route::get('withdrawals', [Admin\Withdrawals::class, 'index'])->name('withdrawals.index');
             Route::post('withdrawals/{withdrawal}/approve', [Admin\Withdrawals::class, 'approve'])->name('withdrawals.approve');
             Route::post('withdrawals/{withdrawal}/pay', [Admin\Withdrawals::class, 'pay'])->name('withdrawals.pay');
@@ -201,6 +208,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::get('orders', [Seller\Orders::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [Seller\Orders::class, 'show'])->name('orders.show');
+        Route::get('orders/{order}/waybill', [Seller\Orders::class, 'waybill'])->name('orders.waybill');
         foreach (['accept', 'ready', 'cancel'] as $action) {
             Route::post("orders/{order}/{$action}", [Seller\Orders::class, $action])->name("orders.{$action}");
         }
@@ -272,8 +280,27 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('cod', [Logistics\Operations::class, 'cod'])->name('cod');
         Route::get('remittances', [Logistics\Operations::class, 'remittances'])->name('remittances');
         Route::post('remittances/{remittance}/confirm', [Logistics\Operations::class, 'confirmRemittance'])->name('remittances.confirm');
+        Route::get('remittances/{remittance}/receipt', [Logistics\Settlements::class, 'riderReceipt'])->name('remittances.receipt');
+        Route::get('settlements', [Logistics\Settlements::class, 'index'])->name('settlements.index');
+        Route::post('settlements', [Logistics\Settlements::class, 'store'])->middleware('throttle:10,1')->name('settlements.store');
+        Route::get('settlements/{remittance}/receipt', [Logistics\Settlements::class, 'receipt'])->name('settlements.receipt');
         Route::get('earnings', [Logistics\Operations::class, 'earnings'])->name('earnings');
         Route::get('earnings/export', [Logistics\Operations::class, 'exportEarnings'])->name('earnings.export');
+    });
+
+    Route::prefix('hub')->name('hub.')->middleware(['role:hub,admin', 'hub.facility'])->group(function () {
+        Route::get('/', [Hub\Dashboard::class, 'index'])->name('dashboard');
+        Route::get('parcels', [Hub\Parcels::class, 'index'])->name('parcels.index');
+        Route::get('parcels/{shipment}', [Hub\Parcels::class, 'show'])->name('parcels.show');
+        Route::get('parcels/{shipment}/waybill', [Hub\Parcels::class, 'waybill'])->name('parcels.waybill');
+
+        Route::post('parcels/{shipment}/delivery-rider', [Hub\Parcels::class, 'assignDelivery'])->name('parcels.delivery-rider');
+        Route::post('parcels/{shipment}/unassign', [Hub\Parcels::class, 'unassign'])->name('parcels.unassign');
+        Route::post('parcels/{shipment}/return-to-seller', [Hub\Parcels::class, 'returnToSeller'])->name('parcels.return-to-seller');
+
+        Route::get('scan', [ParcelScan::class, 'page'])->name('scan');
+        Route::post('scan/preview', [ParcelScan::class, 'preview'])->middleware('throttle:60,1')->name('scan.preview');
+        Route::post('scan', [ParcelScan::class, 'confirm'])->middleware('throttle:60,1')->name('scan.confirm');
     });
 
     Route::prefix('rider')->name('rider.')->middleware('role:rider')->group(function () {
@@ -289,8 +316,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('deliveries/{shipment}/deliver', [Rider\Deliveries::class, 'deliver'])->middleware('throttle:20,1')->name('deliveries.deliver');
         Route::get('deliveries/{shipment}/proof-photo', [Rider\Deliveries::class, 'proofPhoto'])->name('deliveries.proof-photo');
 
+        Route::get('scan', [ParcelScan::class, 'page'])->name('scan');
+        Route::post('scan/preview', [ParcelScan::class, 'preview'])->middleware('throttle:60,1')->name('scan.preview');
+        Route::post('scan', [ParcelScan::class, 'confirm'])->middleware('throttle:60,1')->name('scan.confirm');
+
         Route::get('cod', [Rider\Cod::class, 'index'])->name('cod');
         Route::post('cod/remit', [Rider\Cod::class, 'remit'])->middleware('throttle:10,1')->name('cod.remit');
+        Route::get('cod/remittances/{remittance}/receipt', [Rider\Cod::class, 'receipt'])->name('cod.receipt');
 
         Route::get('profile', [Rider\Profile::class, 'show'])->name('profile');
         Route::put('profile', [Rider\Profile::class, 'update'])->name('profile.update');

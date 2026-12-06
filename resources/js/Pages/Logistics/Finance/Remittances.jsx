@@ -16,7 +16,7 @@ export default function Remittances({ remittances, status, counts }) {
           rows={remittances.data}
           empty={<EmptyState title={status === 'submitted' ? 'Nothing to review' : `No ${status} remittances`} description="Riders submit remittances from the Rider app at the end of their shift." />}
           columns={[
-            { key: 'remittance_date', label: 'Day', className: 'whitespace-nowrap', render: (row) => formatDate(row.remittance_date) },
+            { key: 'remittance_date', label: 'Day', className: 'whitespace-nowrap', render: (row) => <a href={`/logistics/remittances/${row.id}/receipt`} className="hover:text-brand-600"><span className="block font-mono text-xs">{row.reference}</span>{formatDate(row.remittance_date)}</a> },
             { key: 'rider', label: 'Rider' },
             { key: 'collections_count', label: 'Deliveries' },
             { key: 'expected_amount', label: 'Expected', render: (row) => formatMoney(row.expected_amount) },

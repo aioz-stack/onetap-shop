@@ -15,6 +15,7 @@ use App\Services\Communication\Notifier;
 use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -25,19 +26,27 @@ class RemittanceService
     public function __construct(private LedgerService $ledger, private AuditLogger $auditLogger) {}
 
     /**
-     * The rider declares how much cash they handed over. Every unremitted collection up to that day is included.
+     * The rider declares how much cash they handed over. By default every unremitted collection up to that day
+     * is included; the rider may instead pick specific collections. A collection can only ever be remitted once.
+     *
+     * @param  list<int>|null  $collectionIds
      */
-    public function submit(RiderProfile $rider, string $amount, ?Carbon $date = null, ?string $notes = null, ?User $actor = null): RiderRemittance
+    public function submit(RiderProfile $rider, string $amount, ?Carbon $date = null, ?string $notes = null, ?User $actor = null, ?array $collectionIds = null): RiderRemittance
     {
         $date ??= today();
 
-        return DB::transaction(function () use ($rider, $amount, $date, $notes, $actor) {
+        return DB::transaction(function () use ($rider, $amount, $date, $notes, $actor, $collectionIds) {
             $collections = RiderCollection::query()
                 ->where('rider_profile_id', $rider->id)
                 ->whereNull('rider_remittance_id')
                 ->whereDate('collected_at', '<=', $date)
+                ->when($collectionIds !== null, fn ($query) => $query->whereKey($collectionIds))
                 ->lockForUpdate()
                 ->get();
+
+            if ($collectionIds !== null && $collections->count() !== count(array_unique($collectionIds))) {
+                throw ValidationException::withMessages(['collection_ids' => 'Some of the selected collections are not yours or were already remitted.']);
+            }
 
             if ($collections->isEmpty()) {
                 throw ValidationException::withMessages(['amount' => 'There is no collected cash waiting to be remitted.']);
@@ -47,6 +56,7 @@ class RemittanceService
             $remitted = Money::format($amount);
 
             $remittance = RiderRemittance::query()->create([
+                'reference' => self::reference('RR'),
                 'rider_profile_id' => $rider->id,
                 'logistics_partner_id' => $rider->logistics_partner_id,
                 'remittance_date' => $date->toDateString(),
@@ -95,7 +105,7 @@ class RemittanceService
             if ($matches) {
                 $this->ledger->record(TransactionType::Remittance, TransactionDirection::Credit, $received, $locked, [
                     'logistics_partner_id' => $locked->logistics_partner_id,
-                    'description' => "COD remitted by {$locked->rider->user->name} for {$locked->remittance_date->toDateString()}",
+                    'description' => "COD remitted by {$locked->rider->user->name} for {$locked->remittance_date->toDateString()} ({$locked->reference})",
                 ]);
             }
 
@@ -104,5 +114,13 @@ class RemittanceService
 
             return $locked;
         });
+    }
+
+    /**
+     * A unique, human-readable reference such as RR-261208-7K2Q.
+     */
+    public static function reference(string $prefix): string
+    {
+        return $prefix.'-'.now()->format('ymd').'-'.Str::upper(Str::random(4));
     }
 }

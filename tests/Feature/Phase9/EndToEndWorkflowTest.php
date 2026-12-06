@@ -10,6 +10,7 @@ use App\Enums\WithdrawalStatus;
 use App\Models\BankAccount;
 use App\Models\LogisticsPartner;
 use App\Models\Order;
+use App\Models\PartnerRemittance;
 use App\Models\Product;
 use App\Models\Refund;
 use App\Models\RiderProfile;
@@ -128,8 +129,19 @@ test('the full marketplace workflow keeps orders, stock, cash and money in step'
     expect($remittance->fresh()->status)->toBe(RemittanceStatus::Confirmed)
         ->and($shipment->collection->fresh()->status)->toBe(CollectionStatus::Remitted);
 
-    // 10. After the hold period the earning becomes available.
+    // 10. Cash not yet at Onetap: even after the hold period nothing is released.
     $this->travel(4)->days();
+    $this->artisan('onetap:release-earnings')->expectsOutput('Released earnings for 0 order(s).');
+    expect($this->shop->balance->fresh()->available_balance)->toBe('0.00');
+
+    // The partner remits the riders' cash to Onetap; an admin counts and confirms it.
+    $this->actingAs($this->operator)->post('/logistics/settlements', ['amount' => '1059.00'])->assertSessionHasNoErrors();
+    $settlement = PartnerRemittance::query()->sole();
+    $this->actingAs($this->admin)->post("/admin/finance/cod-remittances/{$settlement->id}/confirm", ['received_amount' => '1059.00'])->assertSessionHasNoErrors();
+    expect($settlement->fresh()->status)->toBe(RemittanceStatus::Confirmed)
+        ->and($shipment->collection->fresh()->status)->toBe(CollectionStatus::RemittedToAdmin);
+
+    // Now the earning becomes available.
     $this->artisan('onetap:release-earnings')->assertSuccessful();
     $balance = $this->shop->balance->fresh();
     expect($balance->pending_balance)->toBe('0.00')->and($balance->available_balance)->toBe('943.90');
@@ -155,6 +167,7 @@ test('the full marketplace workflow keeps orders, stock, cash and money in step'
         ->and($sum(TransactionType::Commission))->toBe('0.00')
         ->and($sum(TransactionType::AdminFee))->toBe('56.10')
         ->and($sum(TransactionType::Remittance))->toBe('1059.00')
+        ->and($sum(TransactionType::CodSettlement))->toBe('1059.00')   // cash settlement, not revenue
         ->and($sum(TransactionType::Withdrawal))->toBe('500.00');
 
     // Dashboards read the same records.

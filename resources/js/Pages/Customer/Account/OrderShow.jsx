@@ -5,7 +5,7 @@ import OrderActions from '../../../Components/store/OrderActions';
 import PriceBreakdown from '../../../Components/store/PriceBreakdown';
 import { ProductImage } from '../../../Components/store/ProductCard';
 import { StarInput } from '../../../Components/store/Stars';
-import { Button, Card, FormField, Modal, StatusBadge, Textarea } from '../../../Components/ui';
+import { Button, Card, FormField, Modal, StatusBadge, Textarea, TrackingBadge, TrackingProgress } from '../../../Components/ui';
 import AccountLayout from '../../../Layouts/AccountLayout';
 import { formatDateTime, formatMoney } from '../../../lib/format';
 
@@ -80,7 +80,7 @@ export default function OrderShow({ order }) {
         <div>
           <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">{order.reference}</h1>
           <p className="text-sm text-gray-500">
-            Placed {formatDateTime(order.placed_at)} · <StatusBadge status={order.status} />
+            Placed {formatDateTime(order.placed_at)} · <TrackingBadge tracking={order.tracking} status={order.status} />
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -91,7 +91,7 @@ export default function OrderShow({ order }) {
       {order.cancelled_reason && <p className="mt-4 rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700 dark:bg-error-500/10 dark:text-error-500">{order.cancelled_reason}</p>}
 
       <Card className="mt-5">
-        <Progress status={order.status} />
+        {order.tracking?.stage ? <TrackingProgress tracking={order.tracking} /> : <Progress status={order.status} />}
         {order.shipment && (
           <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
             Tracking <span className="font-mono">{order.shipment.tracking_number}</span> · {order.shipment.status_label}

@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { StatusBadge } from '../ui';
+import { TrackingBadge } from '../ui';
 import { formatDate, formatMoney } from '../../lib/format';
 import { ProductImage } from './ProductCard';
 
@@ -17,7 +17,7 @@ export default function OrderCard({ order, children }) {
           {order.shop?.name}
         </Link>
         <span className="flex items-center gap-2 text-xs text-gray-500">
-          {formatDate(order.placed_at)} · <StatusBadge status={order.status} />
+          {formatDate(order.placed_at)} · <TrackingBadge tracking={order.tracking} status={order.status} />
         </span>
       </header>
       <Link href={`/account/orders/${order.id}`} className="flex gap-3 px-4 py-3 hover:bg-gray-50/60 dark:hover:bg-white/[0.02]">

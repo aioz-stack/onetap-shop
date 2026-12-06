@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import ApexChart from '../../Components/ApexChart';
 import { icon } from '../../Components/AppIcon';
-import { Card, DataTable, EmptyState, PageHeader, StatCard } from '../../Components/ui';
+import { Card, DataTable, EmptyState, PageHeader, StatCard, TrackingStageCards } from '../../Components/ui';
 import AdminLayout from '../../Layouts/AdminLayout';
 import { formatDateTime, formatMoney, formatNumber, headline } from '../../lib/format';
 import { useTheme } from '../../lib/ThemeContext';
@@ -33,7 +33,7 @@ function SalesChart({ chart }) {
   return <ApexChart options={options} />;
 }
 
-export default function Dashboard({ stats, salesChart, recentTransactions, recentActivities }) {
+export default function Dashboard({ stats, salesChart, recentTransactions, recentActivities, tracking }) {
   const cards = [
     { label: 'Total admin revenue', value: formatMoney(stats.revenue), icon: icon('wallet'), tone: 'brand', hint: 'Admin fees from completed orders, less platform vouchers' },
     { label: 'Gross product sales', value: formatMoney(stats.productSales), icon: icon('chart'), tone: 'orange', hint: `Completed orders · ${formatMoney(stats.gmv)} paid incl. rider fees` },
@@ -56,6 +56,11 @@ export default function Dashboard({ stats, salesChart, recentTransactions, recen
     <AdminLayout>
       <Head title="Admin dashboard" />
       <PageHeader title="Dashboard" description="Live marketplace figures." />
+
+      <section className="mb-6">
+        <h2 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">Order tracking</h2>
+        <TrackingStageCards counts={tracking} hrefFor={(stage) => `/admin/orders?tab=${stage}`} hints={{ to_ship: 'Waiting for seller or pickup', sorting_facility: 'Picked up, at or going to the facility', out_for_delivery: 'With delivery riders', delivered: 'Delivered or completed' }} />
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {cards.map((card) => (

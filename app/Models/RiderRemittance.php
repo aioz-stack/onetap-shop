@@ -16,6 +16,7 @@ class RiderRemittance extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'reference',
         'rider_profile_id',
         'logistics_partner_id',
         'remittance_date',

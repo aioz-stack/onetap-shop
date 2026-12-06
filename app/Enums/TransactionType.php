@@ -16,4 +16,6 @@ enum TransactionType: string
     case Remittance = 'remittance';
     case PlatformVoucher = 'platform_voucher';
     case AdminFee = 'admin_fee';
+    // Cash moving from a logistics partner to the marketplace. A settlement, never revenue.
+    case CodSettlement = 'cod_settlement';
 }

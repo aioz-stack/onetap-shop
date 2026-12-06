@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureLogisticsPartner;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSellerShop;
+use App\Http\Middleware\EnsureSortingFacility;
 use App\Http\Middleware\EnsureTokenPasswordConfirmed;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountActive::class,
             'seller.shop' => EnsureSellerShop::class,
             'logistics.partner' => EnsureLogisticsPartner::class,
+            'hub.facility' => EnsureSortingFacility::class,
             'api.password.confirmed' => EnsureTokenPasswordConfirmed::class,
         ]);
 

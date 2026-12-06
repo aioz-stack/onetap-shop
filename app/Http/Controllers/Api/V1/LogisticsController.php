@@ -6,11 +6,13 @@ use App\Enums\RiderStatus;
 use App\Enums\ShipmentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Logistics\Riders;
+use App\Http\Controllers\Logistics\Shipments as LogisticsShipments;
 use App\Models\LogisticsPartner;
 use App\Models\RiderCollection;
 use App\Models\RiderProfile;
 use App\Models\Shipment;
 use App\Services\Logistics\DispatchService;
+use App\Services\Logistics\HubDispatchService;
 use App\Services\Logistics\RiderService;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
@@ -29,11 +31,11 @@ class LogisticsController extends Controller
     public function dashboard(Request $request): JsonResponse
     {
         $partner = $this->partner($request);
-        $shipments = fn () => Shipment::query()->where('logistics_partner_id', $partner->id);
+        $shipments = fn () => Shipment::query()->forPartner($partner->id);
         $counts = [];
 
         foreach (ShipmentStatus::tabs() as $key => $definition) {
-            $counts[$key] = $shipments()->whereIn('status', $definition['statuses'])->count();
+            $counts[$key] = $shipments()->inTab($definition)->count();
         }
 
         $collections = fn () => RiderCollection::query()->whereHas('rider', fn ($riders) => $riders->where('logistics_partner_id', $partner->id));
@@ -54,9 +56,9 @@ class LogisticsController extends Controller
         $tabs = ShipmentStatus::tabs();
         $validated = $request->validate(['tab' => ['nullable', Rule::in(array_keys($tabs))], 'search' => ['nullable', 'string', 'max:50']]);
         $page = Shipment::query()
-            ->where('logistics_partner_id', $this->partner($request)->id)
+            ->forPartner($this->partner($request)->id)
             ->with(['sellerOrder:id,reference', 'assignments' => fn ($query) => $query->latest('id'), 'assignments.rider.user:id,name'])
-            ->whereIn('status', $tabs[$validated['tab'] ?? 'incoming']['statuses'])
+            ->inTab($tabs[$validated['tab'] ?? 'incoming'])
             ->when($validated['search'] ?? null, fn ($query, $search) => $query->where('tracking_number', 'like', "%{$search}%"))
             ->oldest('updated_at')
             ->paginate(20);
@@ -69,7 +71,7 @@ class LogisticsController extends Controller
 
     public function shipment(Request $request, Shipment $shipment): JsonResponse
     {
-        $this->authorizeShipment($request, $shipment);
+        $this->authorizeShipment($request, $shipment, view: true);
         $shipment->load(['sellerOrder:id,reference', 'assignments.rider.user:id,name,phone', 'statusHistories', 'proof', 'collection']);
 
         return response()->json(['data' => $this->shipmentRow($shipment) + [
@@ -83,24 +85,28 @@ class LogisticsController extends Controller
 
     public function assign(Request $request, Shipment $shipment): JsonResponse
     {
-        $this->authorizeShipment($request, $shipment);
+        $this->authorizeShipment($request, $shipment, pickupAction: true);
         $validated = $request->validate(['rider_id' => ['required', 'integer']]);
-        $rider = RiderProfile::query()->with('user')->where('logistics_partner_id', $shipment->logistics_partner_id)->find($validated['rider_id']);
+        $rider = RiderProfile::query()->with('user')->where('logistics_partner_id', $this->partner($request)->id)->find($validated['rider_id']);
 
         if (! $rider) {
             return response()->json(['message' => 'Choose one of your riders.', 'errors' => ['rider_id' => ['Choose one of your riders.']]], 422);
         }
 
-        $this->dispatch->assign($shipment, $rider, $request->user());
+        $shipment->isHubFlow()
+            ? app(HubDispatchService::class)->assignPickup($shipment, $rider, $request->user())
+            : $this->dispatch->assign($shipment, $rider, $request->user());
 
         return response()->json(['data' => $this->shipmentRow($shipment->fresh(['sellerOrder', 'assignments.rider.user']))]);
     }
 
     public function unassign(Request $request, Shipment $shipment): JsonResponse
     {
-        $this->authorizeShipment($request, $shipment);
+        $this->authorizeShipment($request, $shipment, pickupAction: true);
         $validated = $request->validate(['reason' => ['required', 'string', 'max:255']]);
-        $this->dispatch->unassign($shipment, $request->user(), $validated['reason']);
+        $shipment->isHubFlow()
+            ? app(HubDispatchService::class)->unassign($shipment, $request->user(), $validated['reason'])
+            : $this->dispatch->unassign($shipment, $request->user(), $validated['reason']);
 
         return response()->json(['data' => $this->shipmentRow($shipment->fresh(['sellerOrder', 'assignments.rider.user']))]);
     }
@@ -180,9 +186,28 @@ class LogisticsController extends Controller
         return $request->attributes->get('partner');
     }
 
-    private function authorizeShipment(Request $request, Shipment $shipment): void
+    /**
+     * Same rule as the web panel: either partner may view a hub parcel; only the pickup partner's
+     * logistics admin may assign or change its pickup rider before pickup. Direct-flow parcels belong
+     * to their delivering partner.
+     */
+    private function authorizeShipment(Request $request, Shipment $shipment, bool $view = false, bool $pickupAction = false): void
     {
-        abort_unless($shipment->logistics_partner_id === $this->partner($request)->id, 404);
+        $partnerId = $this->partner($request)->id;
+
+        abort_unless($shipment->logistics_partner_id === $partnerId || $shipment->pickup_partner_id === $partnerId, 404);
+
+        if ($view) {
+            return;
+        }
+
+        if ($shipment->isHubFlow()) {
+            abort_unless($pickupAction && LogisticsShipments::canDispatchHubPickup($shipment, $request->user()), 403, 'Only the pickup is yours to dispatch. The sorting facility handles this parcel now.');
+
+            return;
+        }
+
+        abort_unless($shipment->logistics_partner_id === $partnerId, 404);
     }
 
     private function authorizeRider(Request $request, RiderProfile $rider): void

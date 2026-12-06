@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Enums\SellerOrderStatus;
+use App\Services\Ordering\OrderPricingService;
+use App\Support\OrderTracking;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -73,7 +76,7 @@ class SellerOrder extends Model
      */
     public function pricing(): array
     {
-        return app(\App\Services\Ordering\OrderPricingService::class)->customerBreakdown($this);
+        return app(OrderPricingService::class)->customerBreakdown($this);
     }
 
     /**
@@ -83,12 +86,40 @@ class SellerOrder extends Model
      */
     public function settlement(): array
     {
-        return app(\App\Services\Ordering\OrderPricingService::class)->sellerBreakdown($this);
+        return app(OrderPricingService::class)->sellerBreakdown($this);
     }
 
     /**
      * @return BelongsTo<Order, $this>
      */
+    /**
+     * Orders in one of the order tabs (SellerOrderStatus::tabs(), or a legacy key). Unknown keys filter nothing.
+     *
+     * @param  Builder<SellerOrder>  $query
+     */
+    public function scopeInTab(Builder $query, string $tab): void
+    {
+        $definition = SellerOrderStatus::tabs()[$tab] ?? SellerOrderStatus::LEGACY_TABS[$tab] ?? null;
+
+        if (! $definition) {
+            return;
+        }
+
+        isset($definition['stage'])
+            ? OrderTracking::whereOrderStage($query, $definition['stage'])
+            : $query->whereIn('status', $definition['statuses']);
+    }
+
+    /**
+     * The tracking stage shown in every panel (To Ship → Sorting Facility → Out for Delivery → Successfully Delivered).
+     *
+     * @return array<string, mixed>
+     */
+    public function tracking(): array
+    {
+        return OrderTracking::forOrder($this);
+    }
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);

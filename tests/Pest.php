@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\DeliveryAssignment;
+use App\Models\RiderProfile;
+use App\Models\Shipment;
 use App\Models\User;
+use App\Services\Logistics\HubDispatchService;
 use Tests\TestCase;
 
 /*
@@ -69,4 +73,17 @@ function withBearer($test, string $token)
     app('auth')->forgetGuards();
 
     return $test->withToken($token);
+}
+
+/**
+ * Hub flow: route the pickup request to the rider's partner (if not routed yet) and have that
+ * partner's logistics admin assign the rider — the only account allowed to.
+ */
+function assignHubPickup(Shipment $parcel, RiderProfile $rider): DeliveryAssignment
+{
+    if (! $parcel->fresh()->pickup_partner_id) {
+        $parcel->forceFill(['pickup_partner_id' => $rider->logistics_partner_id])->save();
+    }
+
+    return app(HubDispatchService::class)->assignPickup($parcel->fresh(), $rider, $rider->logisticsPartner->owner);
 }

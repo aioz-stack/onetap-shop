@@ -37,7 +37,8 @@ test('order tabs group statuses and search finds by reference', function () {
             ->has('orders.data', 2)
             ->where('counts.all', 4)
             ->where('counts.to_ship', 2)
-            ->where('counts.shipping', 1)
+            ->where('counts.sorting_facility', 0)
+            ->where('counts.out_for_delivery', 1)
             ->where('counts.return_refund', 1));
 
     $this->actingAs($this->admin)->get('/admin/orders?search='.$pending->reference)

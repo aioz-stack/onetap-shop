@@ -6,7 +6,9 @@ use App\Enums\PaymentMethod;
 use App\Enums\ShipmentStatus;
 use App\Models\SellerOrder;
 use App\Models\Shipment;
+use App\Models\SortingFacility;
 use App\Models\User;
+use App\Services\Administration\AuditLogger;
 use App\Services\Communication\Notifier;
 use App\Services\Ordering\ShippingFeeService;
 use Illuminate\Support\Str;
@@ -31,10 +33,21 @@ class ShipmentService
         $address = $order->order->address;
         $area = $address ? $this->shipping->bestArea($address->city, $address->barangay) : null;
         $shop = $order->shop;
+        // With a sorting facility set up, every new parcel goes seller → pickup rider → facility → delivery rider.
+        // The pickup request goes to the partner covering the seller's barangay, whose logistics admin
+        // assigns one of their riders; the facility later chooses the delivery rider.
+        $facility = SortingFacility::primary();
+        $pickupArea = $facility ? $this->shipping->bestArea((string) $shop->pickup_city, $shop->pickup_barangay) : null;
 
         $shipment = $order->shipment()->create([
             'tracking_number' => $this->trackingNumber(),
-            'logistics_partner_id' => $area?->logistics_partner_id,
+            'waybill_token' => Str::random(40),
+            'logistics_partner_id' => $facility ? null : $area?->logistics_partner_id,
+            'pickup_partner_id' => $pickupArea?->logistics_partner_id,
+            'sorting_facility_id' => $facility?->id,
+            'flow' => $facility ? ShipmentStatus::FLOW_HUB : ShipmentStatus::FLOW_DIRECT,
+            'custodian_type' => $shop->getMorphClass(),
+            'custodian_id' => $shop->id,
             'status' => ShipmentStatus::PendingPickup,
             'pickup_address' => [
                 'name' => $shop->name,
@@ -51,6 +64,24 @@ class ShipmentService
 
         foreach ($order->items as $item) {
             $shipment->items()->create(['order_item_id' => $item->id, 'quantity' => $item->quantity]);
+        }
+
+        if ($facility) {
+            $partner = $pickupArea?->logisticsPartner;
+            $shipment->statusHistories()->create([
+                'to_status' => ShipmentStatus::PendingPickup->value,
+                'note' => "Pickup request created; waybill {$shipment->tracking_number} goes to {$facility->name}. "
+                    .($partner ? "Waiting for {$partner->name} to assign a pickup rider." : 'No logistics partner covers the pickup address yet.'),
+                'user_id' => $actor?->id,
+            ]);
+            app(AuditLogger::class)->log('parcel.pickup_requested', $shipment, null, ['pickup_partner_id' => $partner?->id, 'sorting_facility_id' => $facility->id], $actor);
+            app(Notifier::class)->parcelReadyForPickup($shipment, $facility, $partner);
+
+            if (! $partner) {
+                app(Notifier::class)->shipmentUnrouted($shipment);
+            }
+
+            return $shipment;
         }
 
         $shipment->statusHistories()->create([

@@ -6,6 +6,7 @@ use App\Enums\ShipmentStatus;
 use App\Models\RiderProfile;
 use App\Models\Shipment;
 use App\Services\Logistics\DispatchService;
+use App\Services\Logistics\HubDispatchService;
 use App\Services\Logistics\ShipmentStatusService;
 use App\Support\ProofPhoto;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class Shipments extends LogisticsController
 {
-    public function __construct(private DispatchService $dispatch, private ShipmentStatusService $statuses) {}
+    public function __construct(private DispatchService $dispatch, private ShipmentStatusService $statuses, private HubDispatchService $hub) {}
 
     public function index(Request $request): Response
     {
@@ -25,17 +26,17 @@ class Shipments extends LogisticsController
         $tab = array_key_exists((string) $request->query('tab'), $tabs) ? $request->query('tab') : 'incoming';
         $search = trim((string) $request->query('search'));
         $riderId = $request->integer('rider') ?: null;
-        $mine = fn () => Shipment::query()->where('logistics_partner_id', $partner->id);
+        $mine = fn () => Shipment::query()->forPartner($partner->id);
         $counts = [];
 
         foreach ($tabs as $key => $definition) {
-            $counts[$key] = $mine()->whereIn('status', $definition['statuses'])->count();
+            $counts[$key] = $mine()->inTab($definition)->count();
         }
 
         return Inertia::render('Logistics/Shipments/Index', [
             'shipments' => $mine()
                 ->with(['sellerOrder:id,reference', 'assignments' => fn ($query) => $query->latest('id'), 'assignments.rider.user:id,name'])
-                ->whereIn('status', $tabs[$tab]['statuses'])
+                ->inTab($tabs[$tab])
                 ->when($riderId, fn ($query) => $query->whereHas('assignments', fn ($assignments) => $assignments->where('rider_profile_id', $riderId)->whereIn('status', ['assigned', 'accepted'])))
                 ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
                     ->where('tracking_number', 'like', "%{$search}%")
@@ -53,8 +54,8 @@ class Shipments extends LogisticsController
 
     public function show(Request $request, Shipment $shipment): Response
     {
-        $this->authorizeShipment($request, $shipment);
-        $shipment->load(['sellerOrder', 'sellerOrder.shop:id,name', 'items.orderItem:id,product_name,variation_label', 'statusHistories.user:id,name', 'assignments.rider.user:id,name,phone', 'proof', 'collection']);
+        $this->authorizeShipment($request, $shipment, view: true);
+        $shipment->load(['sellerOrder', 'sellerOrder.shop:id,name', 'items.orderItem:id,product_name,variation_label', 'statusHistories.user:id,name', 'assignments.rider.user:id,name,phone', 'proof', 'collection', 'custodyTransfers.toCustodian']);
 
         return Inertia::render('Logistics/Shipments/Show', [
             'shipment' => $this->row($shipment) + [
@@ -89,11 +90,25 @@ class Shipments extends LogisticsController
                     'photo_url' => route('logistics.shipments.proof-photo', $shipment),
                 ] : null,
                 'collection' => $shipment->collection ? $shipment->collection->only(['amount_due', 'amount_collected']) + ['status' => $shipment->collection->status->value] : null,
-                'can' => [
+                // Recorded by the pickup rider's QR scan: which rider, and the date and time.
+                'pickup_confirmation' => ($pickup = $shipment->custodyTransfers->firstWhere('stage', ShipmentStatus::PickedUp->value)) ? [
+                    'rider' => $pickup->toCustodian?->user?->name,
+                    'rider_id' => $pickup->to_custodian_id,
+                    'at' => $pickup->scanned_at?->toIso8601String(),
+                    'method' => $pickup->method,
+                ] : null,
+                // Hub-flow parcels are dispatched by the sorting facility; partners only follow them here.
+                // Hub parcels: only the pickup partner's admin, only for the pickup; the facility dispatches the rest.
+                'can' => $shipment->isHubFlow() ? [
+                    'assign' => self::canDispatchHubPickup($shipment, $request->user()),
+                    'unassign' => self::canDispatchHubPickup($shipment, $request->user()) && $shipment->status === ShipmentStatus::PickupAssigned,
+                    'reschedule' => false,
+                    'return' => false,
+                ] : [
                     'assign' => in_array($shipment->status, [ShipmentStatus::PendingPickup, ShipmentStatus::Assigned, ShipmentStatus::Accepted, ShipmentStatus::Rescheduled], true),
                     'unassign' => in_array($shipment->status, [ShipmentStatus::Assigned, ShipmentStatus::Accepted, ShipmentStatus::ArrivedAtPickup], true),
                     'reschedule' => in_array($shipment->status, [ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable], true),
-                    'return' => $shipment->status->canTransitionTo(ShipmentStatus::ReturnedToSeller),
+                    'return' => $shipment->canMoveTo(ShipmentStatus::ReturnedToSeller),
                 ],
             ],
             'riders' => $this->riderOptions($request),
@@ -110,7 +125,10 @@ class Shipments extends LogisticsController
             return back()->withErrors(['rider_id' => 'Choose one of your riders.']);
         }
 
-        $this->dispatch->assign($shipment, $rider, $request->user());
+        // Hub-flow pickup requests: this partner's logistics admin assigns (or reassigns) the pickup rider.
+        $shipment->isHubFlow()
+            ? $this->hub->assignPickup($shipment, $rider, $request->user())
+            : $this->dispatch->assign($shipment, $rider, $request->user());
 
         return back()->with('success', "{$shipment->tracking_number} assigned to {$rider->user->name}.");
     }
@@ -119,7 +137,9 @@ class Shipments extends LogisticsController
     {
         $this->authorizeShipment($request, $shipment);
         $validated = $request->validate(['reason' => ['required', 'string', 'max:255']]);
-        $this->dispatch->unassign($shipment, $request->user(), $validated['reason']);
+        $shipment->isHubFlow()
+            ? $this->hub->unassign($shipment, $request->user(), $validated['reason'])
+            : $this->dispatch->unassign($shipment, $request->user(), $validated['reason']);
 
         return back()->with('success', 'Rider removed. The shipment is back in the pickup queue.');
     }
@@ -157,6 +177,12 @@ class Shipments extends LogisticsController
             'id' => $shipment->id,
             'tracking_number' => $shipment->tracking_number,
             'status' => $shipment->status->value,
+            'status_label' => $shipment->status->label(),
+            'tracking' => $shipment->tracking(),
+            'can_assign' => $shipment->isHubFlow()
+                ? in_array($shipment->status, [ShipmentStatus::PendingPickup, ShipmentStatus::PickupAssigned], true) && $shipment->pickup_partner_id === $this->partner(request())->id
+                : in_array($shipment->status, [ShipmentStatus::PendingPickup, ShipmentStatus::Assigned, ShipmentStatus::Accepted, ShipmentStatus::Rescheduled], true),
+            'flow' => $shipment->flow,
             'order' => $shipment->sellerOrder?->reference,
             'pickup' => collect([$shipment->pickup_address['name'] ?? null, $shipment->pickup_address['barangay'] ?? null])->filter()->implode(' · '),
             'dropoff' => collect([$shipment->dropoff_address['recipient_name'] ?? null, $shipment->dropoff_address['barangay'] ?? null, $shipment->dropoff_address['city'] ?? null])->filter()->implode(' · '),
@@ -182,13 +208,42 @@ class Shipments extends LogisticsController
 
     public function proofPhoto(Request $request, Shipment $shipment): StreamedResponse
     {
-        $this->authorizeShipment($request, $shipment);
+        $this->authorizeShipment($request, $shipment, view: true);
 
         return ProofPhoto::response($shipment);
     }
 
-    private function authorizeShipment(Request $request, Shipment $shipment): void
+    /**
+     * Direct flow: partners act on parcels they deliver. Hub flow: the pickup partner's logistics admin
+     * assigns and changes the pickup rider until the parcel is picked up; everything after that is the
+     * sorting facility's. Either partner may view the parcel. Enforced here, not just by hidden buttons.
+     */
+    private function authorizeShipment(Request $request, Shipment $shipment, bool $view = false): void
     {
-        abort_unless($shipment->logistics_partner_id === $this->partner($request)->id, 404);
+        $partnerId = $this->partner($request)->id;
+
+        abort_unless($shipment->logistics_partner_id === $partnerId || $shipment->pickup_partner_id === $partnerId, 404);
+
+        if ($view) {
+            return;
+        }
+
+        if ($shipment->isHubFlow()) {
+            $pickupAction = $request->routeIs('logistics.shipments.assign', 'logistics.shipments.unassign');
+            abort_unless($pickupAction && self::canDispatchHubPickup($shipment, $request->user()), 403, 'Only the pickup is yours to dispatch. The sorting facility handles this parcel now.');
+
+            return;
+        }
+
+        abort_unless($shipment->logistics_partner_id === $partnerId, 404);
+    }
+
+    /**
+     * Whether this logistics admin may assign or change the pickup rider of a hub-flow parcel right now.
+     */
+    public static function canDispatchHubPickup(Shipment $shipment, $user): bool
+    {
+        return in_array($shipment->status, [ShipmentStatus::PendingPickup, ShipmentStatus::PickupAssigned], true)
+            && HubDispatchService::isPickupAdmin($shipment, $user);
     }
 }

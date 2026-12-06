@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import ApexChart from '../../Components/ApexChart';
 import { icon } from '../../Components/AppIcon';
-import { Button, Card, EmptyState, PageHeader, StatCard, StatusBadge } from '../../Components/ui';
+import { Button, Card, EmptyState, PageHeader, StatCard, StatusBadge, TrackingStageCards } from '../../Components/ui';
 import SellerLayout from '../../Layouts/SellerLayout';
 import { formatDateTime, formatMoney, formatNumber } from '../../lib/format';
 import { useTheme } from '../../lib/ThemeContext';
@@ -28,7 +28,7 @@ function SalesChart({ chart }) {
   );
 }
 
-export default function Dashboard({ shop, stats, chart, toShip, lowStock }) {
+export default function Dashboard({ shop, stats, chart, toShip, lowStock, tracking }) {
   const hasSales = chart.orders.some((count) => count > 0);
 
   return (
@@ -50,6 +50,11 @@ export default function Dashboard({ shop, stats, chart, toShip, lowStock }) {
           Vacation mode is on, so customers cannot place orders. <Link href="/seller/shop" className="font-medium underline">Turn it off</Link>
         </div>
       )}
+
+      <section className="mb-6">
+        <h2 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">Order tracking</h2>
+        <TrackingStageCards counts={tracking} hrefFor={(stage) => `/seller/orders?tab=${stage}`} hints={{ to_ship: 'Accept, pack and mark ready', sorting_facility: 'Picked up from your shop', out_for_delivery: 'With the delivery rider', delivered: 'Delivered or completed' }} />
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Gross product sales" value={formatMoney(stats.totalSales)} icon={icon('chart')} tone="brand" hint="Completed orders, before the admin fee" />

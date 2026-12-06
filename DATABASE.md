@@ -155,6 +155,8 @@ erDiagram
 | shipment_status_histories | shipment_id FK, from_status, to_status, note, lat, lng, user_id FK |
 | delivery_assignments | shipment_id FK, rider_profile_id FK, type [pickup/delivery/return], status [assigned/accepted/declined/completed/cancelled], assigned_by FK, accepted_at, completed_at |
 | delivery_proofs | shipment_id FK uniq, rider_profile_id FK, photo_path (private), recipient_name, recipient_relation, signature_path null, lat, lng, delivered_at |
+| sorting_facilities | code uniq, name, phone, street, barangay, city, province, is_active; staff via `sorting_facility_user` (sorting_facility_id, user_id) |
+| parcel_custody_transfers | shipment_id FK, stage, from_custodian morph, to_custodian morph, scanned_by FK users, method [scan/handover], lat, lng, note, scanned_at — append-only custody log |
 | rider_shifts | rider_profile_id FK cascade, started_at, ended_at null (open shift); index(rider_profile_id, started_at) |
 
 ### Finance
@@ -166,7 +168,8 @@ erDiagram
 | bank_accounts | shop_id FK, bank_name, account_name, account_number (encrypted cast), is_default |
 | withdrawals | shop_id FK, bank_account_id FK, amount, fee, status [pending/approved/paid/rejected], processed_by FK, processed_at, reference |
 | rider_collections | shipment_id FK uniq, rider_profile_id FK, amount_due, amount_collected, collected_at, rider_remittance_id FK null, status [collected/remitted/discrepancy] |
-| rider_remittances | rider_profile_id FK, logistics_partner_id FK, remittance_date, expected_amount, remitted_amount, discrepancy, status [submitted/confirmed/disputed], confirmed_by FK, confirmed_at |
+| partner_remittances | reference uniq (PR-…), logistics_partner_id FK, remittance_date, expected_amount, remitted_amount, discrepancy, status [submitted/confirmed/disputed], submitted_by FK, confirmed_by FK, confirmed_at, notes |
+| rider_remittances | reference (RR-…), rider_profile_id FK, logistics_partner_id FK, remittance_date, expected_amount, remitted_amount, discrepancy, status [submitted/confirmed/disputed], confirmed_by FK, confirmed_at |
 
 ### Communication
 | Table | Key columns |
@@ -197,6 +200,8 @@ erDiagram
 | 2026-11-16 | `2026_11_16_110000_add_voucher_id_to_seller_orders` | seller_orders.voucher_id (FK vouchers, null on delete), batch 3 |
 | 2026-11-16 | `2026_11_16_120000_create_rider_shifts_and_rider_pay` | rider_shifts table; logistics_partners.rider_fee_per_delivery decimal(14,2) default 0 |
 | 2026-11-16 | `2026_11_16_130000_add_schedule_to_shop_auto_replies` | shop_auto_replies.schedule json null (working hours for the off-work message) |
+| 2026-12-08 | `2026_12_08_100000_create_parcel_custody_tables` | sorting_facilities, sorting_facility_user, parcel_custody_transfers; shipments: waybill_token uniq (backfilled), flow default 'direct', sorting_facility_id, pickup_partner_id, custodian morph, received_at_facility_at. Resumable; short index names (MySQL 64-char limit) |
+| 2026-12-08 | `2026_12_08_110000_create_partner_remittances` | partner_remittances; rider_remittances.reference (backfilled RR-000001…); rider_collections.partner_remittance_id FK, settled_at. New enum values: rider_collections.status `remitted_to_admin`, transactions.type `cod_settlement` |
 | 2026-11-16 | `2026_11_16_140000_create_device_tokens_and_token_confirmation` | device_tokens (user_id FK cascade, app [customer/seller/rider], platform [android/ios], token, token_hash sha256 unique, last_used_at; index(user_id, app)); personal_access_tokens.password_confirmed_at timestamp null (per-token password confirmation for seller finance) |
 
 The first 15 are in batch 1 on `onetap-shop` (63 tables). Additions from the table list above: `promotion_products`, `voucher_redemptions`, `shop_auto_replies`, `banners`, and `bank_accounts.account_last4` (the full number is stored with an encrypted cast).

@@ -27,19 +27,19 @@ class Orders extends Controller
     public function index(Request $request): Response
     {
         $tabs = SellerOrderStatus::tabs();
-        $tab = array_key_exists((string) $request->query('tab'), $tabs) ? $request->query('tab') : null;
+        $tab = SellerOrderStatus::isTab($request->query('tab')) ? $request->query('tab') : null;
         $search = trim((string) $request->query('search'));
         $mine = fn (): Builder => SellerOrder::query()->whereHas('order', fn ($orders) => $orders->where('user_id', $request->user()->id));
 
         $counts = ['all' => $mine()->count()];
 
         foreach ($tabs as $key => $definition) {
-            $counts[$key] = $mine()->whereIn('status', $definition['statuses'])->count();
+            $counts[$key] = $mine()->inTab($key)->count();
         }
 
         $orders = $mine()
-            ->with(['order:id,order_number,payment_method,payment_status,placed_at', 'shop:id,name,slug', 'items.product' => fn ($query) => $query->withTrashed()->with('primaryImage'), 'refunds'])
-            ->when($tab, fn ($query) => $query->whereIn('status', $tabs[$tab]['statuses']))
+            ->with(['order:id,order_number,payment_method,payment_status,placed_at', 'shop:id,name,slug', 'items.product' => fn ($query) => $query->withTrashed()->with('primaryImage'), 'refunds', 'shipment'])
+            ->when($tab, fn ($query) => $query->inTab($tab))
             ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('reference', 'like', "%{$search}%")
                 ->orWhereHas('items', fn ($items) => $items->where('product_name', 'like', "%{$search}%"))

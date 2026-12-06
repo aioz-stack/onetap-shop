@@ -37,6 +37,7 @@ class RiderController extends Controller
             'on_shift' => $this->shifts->openShift($rider) !== null,
             'partner' => $rider->logisticsPartner?->name,
             'stats' => Dashboard::stats($rider, $this->deliveries),
+            'tracking' => Dashboard::tracking($rider, $this->deliveries),
         ]]);
     }
 

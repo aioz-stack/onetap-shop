@@ -11,6 +11,7 @@ use App\Enums\ShopStatus;
 use App\Enums\UserStatus;
 use App\Models\LogisticsPartner;
 use App\Models\ShopCategory;
+use App\Models\SortingFacility;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -76,6 +77,17 @@ class DemoAccountsSeeder extends Seeder
             ['city' => 'Quezon City', 'barangay' => null],
             ['region' => 'NCR', 'province' => 'Metro Manila', 'delivery_fee' => 59],
         );
+
+        $hubStaff = $this->account('hub', 'Liza Bautista', 'hub@onetap.test', [RoleName::Hub]);
+        $facility = SortingFacility::query()->firstOrCreate(['code' => 'TUG-HUB'], [
+            'name' => 'Onetap Tuguegarao Sorting Facility',
+            'phone' => '0788441234',
+            'street' => 'Maharlika Highway',
+            'barangay' => 'Carig Sur',
+            'city' => 'Tuguegarao City',
+            'province' => 'Cagayan Valley',
+        ]);
+        $facility->staff()->syncWithoutDetaching([$hubStaff->id]);
 
         $rider = $this->account('rider', 'Pedro Reyes', 'rider@onetap.test', [RoleName::Rider]);
         $rider->riderProfile()->firstOrCreate([], [

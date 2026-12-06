@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import ActionButton from '../../../Components/admin/ActionButton';
 import { FilterBar } from '../../../Components/admin/Filters';
 import StatusTabs from '../../../Components/admin/StatusTabs';
-import { Card, DataTable, EmptyState, PageHeader, Pagination, SearchInput, StatusBadge } from '../../../Components/ui';
+import { Card, DataTable, EmptyState, PageHeader, Pagination, SearchInput, TrackingBadge } from '../../../Components/ui';
 import SellerLayout from '../../../Layouts/SellerLayout';
 import { formatDateTime, formatMoney } from '../../../lib/format';
 
@@ -24,7 +24,7 @@ export default function Index({ orders, tabs, filters, counts }) {
             { key: 'customer', label: 'Customer' },
             { key: 'items', label: 'Items', render: (row) => <ul className="max-w-xs text-xs text-gray-600 dark:text-gray-400">{row.items.map((item) => <li key={item} className="truncate">{item}</li>)}</ul> },
             { key: 'total', label: 'Total', className: 'whitespace-nowrap', render: (row) => <span>{formatMoney(row.total)}<span className="block text-xs text-gray-500">You earn {formatMoney(row.seller_earning)}</span></span> },
-            { key: 'status', label: 'Status', render: (row) => <span><StatusBadge status={row.status} />{row.shipment && <span className="mt-1 block font-mono text-[10px] text-gray-500">{row.shipment.tracking_number}</span>}</span> },
+            { key: 'status', label: 'Status', render: (row) => <span><TrackingBadge tracking={row.tracking} status={row.status} />{row.shipment && <span className="mt-1 block font-mono text-[10px] text-gray-500">{row.shipment.tracking_number}</span>}</span> },
             {
               key: 'actions',
               label: '',

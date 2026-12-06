@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Rider;
 use App\Enums\AssignmentStatus;
 use App\Enums\ShipmentStatus;
 use App\Models\RiderProfile;
+use App\Models\Shipment;
 use App\Services\Logistics\DeliveryService;
 use App\Services\Logistics\RiderShiftService;
 use App\Support\Money;
+use App\Support\OrderTracking;
 use App\Support\RiderJobs;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,6 +32,7 @@ class Dashboard extends RiderController
         return Inertia::render('Rider/Dashboard', [
             'rider' => $this->summary($rider),
             'stats' => self::stats($rider, $this->deliveries),
+            'tracking' => self::tracking($rider, $this->deliveries),
             'jobs' => RiderJobs::query($rider)
                 ->whereIn('status', RiderJobs::OPEN)
                 ->oldest('id')
@@ -54,6 +57,19 @@ class Dashboard extends RiderController
             'on_shift' => $shift !== null,
             'shift_started_at' => $shift?->started_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * The rider's open parcels by tracking stage (a picked-up hub parcel counts as Sorting Facility until
+     * staff scan it in), plus parcels the rider delivered today.
+     *
+     * @return array<string, int>
+     */
+    public static function tracking(RiderProfile $rider, DeliveryService $deliveries): array
+    {
+        $counts = OrderTracking::shipmentCounts(fn () => Shipment::query()->whereHas('assignments', fn ($jobs) => $jobs->where('rider_profile_id', $rider->id)->whereIn('status', RiderJobs::OPEN)));
+
+        return [...$counts, OrderTracking::DELIVERED => (int) $deliveries->earningsFor($rider)['delivered']];
     }
 
     /**

@@ -38,6 +38,7 @@ export const adminNav = [
       { label: 'Riders', href: '/admin/logistics/riders', icon: 'bike' },
       { label: 'Shipments', href: '/admin/logistics/shipments', icon: 'map' },
       { label: 'COD Monitoring', href: '/admin/logistics/cod', icon: 'cash' },
+      { label: 'Sorting Facility', href: '/hub', icon: 'box' },
     ],
   },
   {
@@ -45,6 +46,8 @@ export const adminNav = [
     items: [
       { label: 'Overview', href: '/admin/finance', icon: 'wallet', exact: true },
       { label: 'Transactions', href: '/admin/finance/transactions', icon: 'clipboard' },
+      { label: 'Order Records', href: '/admin/finance/orders', icon: 'receipt' },
+      { label: 'COD Remittances', href: '/admin/finance/cod-remittances', icon: 'cash' },
       { label: 'Seller Settlements', href: '/admin/finance/withdrawals', icon: 'cash', badge: 'withdrawals' },
       { label: 'Reports', href: '/admin/finance/reports', icon: 'chart' },
     ],
@@ -110,7 +113,19 @@ export const logisticsNav = [
     items: [
       { label: 'Daily COD', href: '/logistics/cod', icon: 'cash' },
       { label: 'Rider Remittances', href: '/logistics/remittances', icon: 'wallet', badge: 'remittances' },
+      { label: 'Remit COD to Onetap', href: '/logistics/settlements', icon: 'cash' },
       { label: 'Earnings & Reports', href: '/logistics/earnings', icon: 'chart' },
+    ],
+  },
+];
+
+export const hubNav = [
+  { heading: 'Overview', items: [{ label: 'Dashboard', href: '/hub', icon: 'grid', exact: true }] },
+  {
+    heading: 'Parcels',
+    items: [
+      { label: 'Scan waybill', href: '/hub/scan', icon: 'clipboard' },
+      { label: 'All parcels', href: '/hub/parcels', icon: 'box' },
     ],
   },
 ];
@@ -118,6 +133,7 @@ export const logisticsNav = [
 export const riderTabs = [
   { label: 'Home', href: '/rider', icon: 'home', exact: true },
   { label: 'Deliveries', href: '/rider/deliveries', icon: 'truck', badge: 'newJobs' },
+  { label: 'Scan', href: '/rider/scan', icon: 'clipboard' },
   { label: 'COD', href: '/rider/cod', icon: 'cash', badge: 'cashInHand' },
   { label: 'Profile', href: '/rider/profile', icon: 'user' },
 ];

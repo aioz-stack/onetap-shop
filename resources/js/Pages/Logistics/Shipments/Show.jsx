@@ -3,7 +3,7 @@ import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
 import AssignRider from '../../../Components/logistics/AssignRider';
 import PriceBreakdown from '../../../Components/store/PriceBreakdown';
-import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
+import { Card, DataTable, PageHeader, StatusBadge, TrackingBadge } from '../../../Components/ui';
 import LogisticsLayout from '../../../Layouts/LogisticsLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
 
@@ -15,7 +15,7 @@ export default function Show({ shipment, riders }) {
       <Head title={shipment.tracking_number} />
       <PageHeader
         title={shipment.tracking_number}
-        description={<span className="inline-flex items-center gap-2"><StatusBadge status={shipment.status} /> Order {shipment.order} · {shipment.shop}</span>}
+        description={<span className="inline-flex items-center gap-2"><StatusBadge status={shipment.status} label={shipment.status_label} /> <TrackingBadge tracking={shipment.tracking} /> Order {shipment.order} · {shipment.shop}</span>}
         breadcrumbs={[{ label: 'Shipments', href: '/logistics/shipments' }, { label: shipment.tracking_number }]}
         actions={
           <>
@@ -48,7 +48,16 @@ export default function Show({ shipment, riders }) {
         <div className="space-y-6 xl:col-span-2">
           <div className="grid gap-6 md:grid-cols-2">
             <Card title="Pick up">
-              <DetailList columns={1} items={[{ label: 'Shop', value: shipment.pickup_address?.name }, { label: 'Phone', value: shipment.pickup_address?.phone }, { label: 'Address', value: address(shipment.pickup_address) }]} />
+              <DetailList
+                columns={1}
+                items={[
+                  { label: 'Shop', value: shipment.pickup_address?.name },
+                  { label: 'Phone', value: shipment.pickup_address?.phone },
+                  { label: 'Address', value: address(shipment.pickup_address) },
+                  shipment.pickup_confirmation && { label: 'Picked up by', value: `${shipment.pickup_confirmation.rider} (rider #${shipment.pickup_confirmation.rider_id})` },
+                  shipment.pickup_confirmation && { label: 'Pickup confirmed', value: `${formatDateTime(shipment.pickup_confirmation.at)} · ${{ scan: 'Camera scan', upload: 'Uploaded QR image', manual: 'Typed code' }[shipment.pickup_confirmation.method] ?? shipment.pickup_confirmation.method}` },
+                ].filter(Boolean)}
+              />
             </Card>
             <Card title="Deliver to">
               <DetailList columns={1} items={[{ label: 'Recipient', value: shipment.dropoff_address?.recipient_name }, { label: 'Phone', value: shipment.dropoff_address?.phone }, { label: 'Address', value: address(shipment.dropoff_address) }]} />

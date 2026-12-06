@@ -3,6 +3,7 @@
 use App\Enums\RoleName;
 use App\Models\LogisticsPartner;
 use App\Models\Shop;
+use App\Models\SortingFacility;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,6 +21,7 @@ dataset('panels', [
     'seller' => ['/seller', RoleName::Seller, 'Seller/Dashboard'],
     'logistics' => ['/logistics', RoleName::Logistics, 'Logistics/Dashboard'],
     'rider' => ['/rider', RoleName::Rider, 'Rider/Dashboard'],
+    'hub' => ['/hub', RoleName::Hub, 'Hub/Dashboard'],
 ]);
 
 test('each panel opens for its own role', function (string $path, RoleName $role, string $component) {
@@ -27,6 +29,7 @@ test('each panel opens for its own role', function (string $path, RoleName $role
     $user = match ($role) {
         RoleName::Seller => Shop::factory()->create()->sellerProfile->user,
         RoleName::Logistics => LogisticsPartner::factory()->create()->owner,
+        RoleName::Hub => tap(User::factory()->withRole($role)->create(), fn ($user) => SortingFacility::factory()->create()->staff()->attach($user)),
         default => User::factory()->withRole($role)->create(),
     };
 

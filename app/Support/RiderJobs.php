@@ -26,7 +26,7 @@ class RiderJobs
     {
         return DeliveryAssignment::query()
             ->where('rider_profile_id', $rider->id)
-            ->with(['shipment.sellerOrder:id,reference,shop_id,items_subtotal,admin_fee_rate,admin_fee,shipping_fee,discount,total', 'shipment.sellerOrder.shop:id,name']);
+            ->with(['shipment.sellerOrder:id,order_id,reference,shop_id,items_subtotal,admin_fee_rate,admin_fee,shipping_fee,discount,total', 'shipment.sellerOrder.shop:id,name']);
     }
 
     /**
@@ -42,6 +42,7 @@ class RiderJobs
             'assignment_id' => $job->id,
             'tracking_number' => $shipment->tracking_number,
             'status' => $shipment->status->value,
+            'tracking' => $shipment->tracking(),
             'job_status' => $job->status->value,
             'job_type' => $job->type->value,
             'open' => in_array($job->status, self::OPEN, true),
@@ -91,7 +92,22 @@ class RiderJobs
                 'status' => $shipment->collection->status->value,
             ] : null,
             'next_steps' => $open ? DeliveryService::nextSteps($shipment) : [],
-            'can_decline' => $open && $shipment->status === ShipmentStatus::Assigned,
+            'can_decline' => $open && ($shipment->isHubFlow()
+                ? $job->status === AssignmentStatus::Assigned && in_array($shipment->status, [ShipmentStatus::PickupAssigned, ShipmentStatus::DeliveryAssigned], true)
+                : $shipment->status === ShipmentStatus::Assigned),
+            // Hub pickups: the rider cannot drop the job, only tell the logistics admin they cannot make it.
+            'decline_mode' => $shipment->isHubFlow() && $shipment->status === ShipmentStatus::PickupAssigned ? 'report' : 'decline',
+            'flow' => $shipment->flow,
+            'notes' => $shipment->sellerOrder?->order()->value('notes'),
+            // What the rider must do next when the step is a QR scan rather than a button.
+            'scan_hint' => $open && $shipment->isHubFlow() ? match (true) {
+                $shipment->status === ShipmentStatus::PickupAssigned => 'Go to the seller, check the parcel, and scan its waybill to collect it.',
+                $shipment->status === ShipmentStatus::PickedUp && $job->type->value === 'pickup' => 'Bring the parcel to '.($shipment->sortingFacility?->name ?? 'the sorting facility').'. Staff will scan it in.',
+                $shipment->status === ShipmentStatus::DeliveryAssigned => 'Collect the parcel at '.($shipment->sortingFacility?->name ?? 'the sorting facility').' and scan its waybill.',
+                in_array($shipment->status, [ShipmentStatus::FailedDelivery, ShipmentStatus::Refused], true) => 'Bring the parcel back to the sorting facility. Staff will scan it in.',
+                in_array($shipment->status, [ShipmentStatus::DeliveryAttempted, ShipmentStatus::CustomerUnavailable], true) => 'Try again, or bring it back to the sorting facility if it cannot be delivered.',
+                default => null,
+            } : null,
         ];
     }
 

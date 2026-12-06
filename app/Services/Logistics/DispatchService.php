@@ -113,10 +113,12 @@ class DispatchService
         }
 
         return DB::transaction(function () use ($shipment, $partner, $admin) {
-            $from = $shipment->logistics_partner_id;
-            $shipment->forceFill(['logistics_partner_id' => $partner->id])->save();
-            $shipment->statusHistories()->create(['from_status' => $shipment->status->value, 'to_status' => $shipment->status->value, 'note' => "Routed to {$partner->name}", 'user_id' => $admin->id]);
-            $this->auditLogger->log('shipment.routed', $shipment, ['logistics_partner_id' => $from], ['logistics_partner_id' => $partner->id], $admin);
+            // Hub flow: routing chooses which partner's logistics admin handles the pickup request.
+            $column = $shipment->isHubFlow() ? 'pickup_partner_id' : 'logistics_partner_id';
+            $from = $shipment->{$column};
+            $shipment->forceFill([$column => $partner->id])->save();
+            $shipment->statusHistories()->create(['from_status' => $shipment->status->value, 'to_status' => $shipment->status->value, 'note' => ($shipment->isHubFlow() ? 'Pickup request routed to ' : 'Routed to ').$partner->name, 'user_id' => $admin->id]);
+            $this->auditLogger->log('shipment.routed', $shipment, [$column => $from], [$column => $partner->id], $admin);
             app(Notifier::class)->shipmentRouted($shipment, $partner);
 
             return $shipment;

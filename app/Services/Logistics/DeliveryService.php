@@ -8,9 +8,11 @@ use App\Enums\PaymentStatus;
 use App\Enums\ShipmentStatus;
 use App\Models\DeliveryAssignment;
 use App\Models\Order;
+use App\Models\ParcelCustodyTransfer;
 use App\Models\RiderCollection;
 use App\Models\RiderProfile;
 use App\Models\Shipment;
+use App\Services\Administration\AuditLogger;
 use App\Services\Communication\Notifier;
 use App\Support\Money;
 use Illuminate\Http\UploadedFile;
@@ -42,7 +44,25 @@ class DeliveryService
     /**
      * Status values a rider may send to the single "update status" endpoint (web and API).
      */
-    public const UPDATE_STATUSES = ['declined', 'accepted', 'arrived_at_pickup', 'picked_up', 'in_transit', 'out_for_delivery', 'failed_delivery', 'customer_unavailable', 'rescheduled', 'returned_to_seller'];
+    public const UPDATE_STATUSES = ['declined', 'accepted', 'arrived_at_pickup', 'picked_up', 'in_transit', 'out_for_delivery', 'failed_delivery', 'customer_unavailable', 'rescheduled', 'returned_to_seller', 'delivery_attempted', 'refused'];
+
+    /**
+     * Hub-flow steps. Custody handovers (collecting, returning to the facility) are QR scans, not steps.
+     * After a failed attempt the rider may go out again; a failed or refused parcel must go back to the facility.
+     */
+    public const HUB_RIDER_STEPS = [
+        'with_delivery_rider' => ['out_for_delivery'],
+        'delivery_attempted' => ['out_for_delivery'],
+        'customer_unavailable' => ['out_for_delivery'],
+    ];
+
+    /**
+     * Failure outcomes a rider can record at the door, per flow.
+     */
+    private const FAILURES = [
+        ShipmentStatus::FLOW_DIRECT => [ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable],
+        ShipmentStatus::FLOW_HUB => [ShipmentStatus::DeliveryAttempted, ShipmentStatus::CustomerUnavailable, ShipmentStatus::Refused, ShipmentStatus::FailedDelivery],
+    ];
 
     public function __construct(private ShipmentStatusService $statuses, private RiderShiftService $shifts) {}
 
@@ -63,7 +83,7 @@ class DeliveryService
 
         $next = ShipmentStatus::from($status);
 
-        if (in_array($next, [ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable], true)) {
+        if (in_array($next, self::FAILURES[$shipment->flow] ?? self::FAILURES[ShipmentStatus::FLOW_DIRECT], true)) {
             if (blank($note)) {
                 throw ValidationException::withMessages(['note' => 'Describe what happened at the address.']);
             }
@@ -81,6 +101,12 @@ class DeliveryService
      */
     public static function nextSteps(Shipment $shipment): array
     {
+        if ($shipment->isHubFlow()) {
+            return $shipment->status === ShipmentStatus::OutForDelivery
+                ? ['delivered', 'delivery_attempted', 'customer_unavailable', 'refused', 'failed_delivery']
+                : self::HUB_RIDER_STEPS[$shipment->status->value] ?? [];
+        }
+
         $steps = self::RIDER_STEPS[$shipment->status->value] ?? [];
 
         if ($shipment->status === ShipmentStatus::OutForDelivery) {
@@ -116,8 +142,12 @@ class DeliveryService
         $this->jobFor($shipment, $rider);
         $this->shifts->assertOnShift($rider);
 
-        if (! in_array($next->value, self::RIDER_STEPS[$shipment->status->value] ?? [], true)) {
-            throw ValidationException::withMessages(['status' => "You cannot mark a {$shipment->status->label()} parcel as {$next->label()} from the rider app."]);
+        $allowed = $shipment->isHubFlow() ? (self::HUB_RIDER_STEPS[$shipment->status->value] ?? []) : (self::RIDER_STEPS[$shipment->status->value] ?? []);
+
+        if (! in_array($next->value, $allowed, true)) {
+            $hint = $shipment->isHubFlow() && $next->isCustodyHandover() ? ' Handovers are recorded by scanning the waybill.' : '';
+
+            throw ValidationException::withMessages(['status' => "You cannot mark a {$shipment->status->label()} parcel as {$next->label()} from the rider app.{$hint}"]);
         }
 
         if ($next === ShipmentStatus::ReturnedToSeller && blank($note)) {
@@ -135,6 +165,10 @@ class DeliveryService
     public function decline(Shipment $shipment, RiderProfile $rider, string $reason): Shipment
     {
         $job = $this->jobFor($shipment, $rider);
+
+        if ($shipment->isHubFlow()) {
+            return $this->declineHubJob($shipment, $rider, $job, $reason);
+        }
 
         if ($shipment->status !== ShipmentStatus::Assigned) {
             throw ValidationException::withMessages(['status' => 'Only new jobs can be declined. Ask your dispatcher to reassign accepted jobs.']);
@@ -159,11 +193,44 @@ class DeliveryService
         $this->jobFor($shipment, $rider);
         $this->shifts->assertOnShift($rider);
 
-        if (! in_array($reason, [ShipmentStatus::FailedDelivery, ShipmentStatus::CustomerUnavailable], true) || $shipment->status !== ShipmentStatus::OutForDelivery) {
+        if (! in_array($reason, self::FAILURES[$shipment->flow] ?? [], true) || $shipment->status !== ShipmentStatus::OutForDelivery) {
             throw ValidationException::withMessages(['status' => 'Only parcels that are out for delivery can be marked as failed.']);
         }
 
-        return $this->statuses->transition($shipment, $reason, $rider->user, $note, $location);
+        $updated = $this->statuses->transition($shipment, $reason, $rider->user, $note, $location);
+        $this->shifts->touch($rider, $location['lat'] ?? null, $location['lng'] ?? null);
+
+        return $updated;
+    }
+
+    /**
+     * A hub job the rider has not scanned yet goes back to the facility's queue. The parcel never moved.
+     */
+    private function declineHubJob(Shipment $shipment, RiderProfile $rider, DeliveryAssignment $job, string $reason): Shipment
+    {
+        // A pickup rider can never drop or hand over a pickup themselves: they report that they cannot make it,
+        // the job stays theirs, and only the pickup partner's logistics admin can reassign it.
+        if ($shipment->status === ShipmentStatus::PickupAssigned) {
+            $shipment->statusHistories()->create(['from_status' => $shipment->status->value, 'to_status' => $shipment->status->value, 'note' => "Rider {$rider->user->name} reported they cannot make the pickup: {$reason}", 'user_id' => $rider->user_id]);
+            app(AuditLogger::class)->log('parcel.pickup_rider_unavailable', $shipment, null, ['rider_profile_id' => $rider->id, 'assignment_id' => $job->id, 'reason' => $reason], $rider->user);
+            app(Notifier::class)->pickupRiderUnavailable($shipment, $rider->user, $reason);
+
+            return $shipment;
+        }
+
+        $back = match ($shipment->status) {
+            ShipmentStatus::PickupAssigned => ShipmentStatus::PendingPickup,
+            ShipmentStatus::DeliveryAssigned => ShipmentStatus::ReceivedAtFacility,
+            default => throw ValidationException::withMessages(['status' => 'You already scanned this parcel. Return it to the facility instead of declining.']),
+        };
+
+        return DB::transaction(function () use ($shipment, $rider, $job, $reason, $back) {
+            $job->forceFill(['status' => AssignmentStatus::Declined])->save();
+            $updated = $this->statuses->transition($shipment, $back, $rider->user, "Declined by rider: {$reason}");
+            app(Notifier::class)->hubJobDeclined($updated, $rider->user, $reason);
+
+            return $updated;
+        });
     }
 
     /**
@@ -214,6 +281,26 @@ class DeliveryService
 
             $note = 'Received by '.$data['recipient_name'].(filled($data['recipient_relation'] ?? null) ? " ({$data['recipient_relation']})" : '');
             $delivered = $this->statuses->transition($shipment, ShipmentStatus::Delivered, $rider->user, trim($note.' '.($data['note'] ?? '')), $location);
+
+            // Hub parcels: the last custody record is the hand-over to the customer.
+            if ($delivered->isHubFlow()) {
+                $customer = $delivered->sellerOrder()->first()?->order?->customer;
+                ParcelCustodyTransfer::query()->create([
+                    'shipment_id' => $delivered->id,
+                    'stage' => ShipmentStatus::Delivered->value,
+                    'from_custodian_type' => $rider->getMorphClass(),
+                    'from_custodian_id' => $rider->id,
+                    'to_custodian_type' => $customer?->getMorphClass(),
+                    'to_custodian_id' => $customer?->id,
+                    'scanned_by' => $rider->user_id,
+                    'method' => 'handover',
+                    'lat' => $location['lat'],
+                    'lng' => $location['lng'],
+                    'note' => $note,
+                    'scanned_at' => now(),
+                ]);
+                $delivered->forceFill(['custodian_type' => $customer?->getMorphClass(), 'custodian_id' => $customer?->id])->save();
+            }
             $this->shifts->touch($rider, $location['lat'], $location['lng']);
             $this->markPaidIfSettled($delivered);
 

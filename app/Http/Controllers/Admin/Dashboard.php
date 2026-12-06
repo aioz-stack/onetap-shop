@@ -13,6 +13,7 @@ use App\Models\SellerOrder;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Finance\FinanceReportService;
+use App\Support\OrderTracking;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -45,6 +46,9 @@ class Dashboard extends Controller
                 'logisticsPartners' => LogisticsPartner::query()->count(),
                 'riders' => RiderProfile::query()->count(),
             ],
+            'cod' => $finance['cod'] ?? app(FinanceReportService::class)->cod(),
+            // To Ship → Sorting Facility → Out for Delivery → Successfully Delivered, from the parcels' scans.
+            'tracking' => OrderTracking::orderCounts(fn () => SellerOrder::query()),
             'salesChart' => $this->salesChart(30),
             'recentTransactions' => Transaction::query()
                 ->with('shop:id,name')

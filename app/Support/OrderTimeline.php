@@ -29,6 +29,13 @@ class OrderTimeline
         'failed_delivery' => ['label' => 'Delivery attempt failed', 'note' => true],
         'customer_unavailable' => ['label' => 'Delivery attempt failed: recipient unavailable', 'note' => true],
         'rescheduled' => ['label' => 'Redelivery scheduled'],
+        // Sorting-facility flow: each of these is written by a QR custody scan or a rider step.
+        'pickup_assigned' => ['label' => 'Pickup rider assigned', 'note' => 'A rider will collect your parcel from the shop.'],
+        'received_at_facility' => ['label' => 'Arrived at the sorting facility', 'note' => 'Your parcel was scanned in and is being sorted.'],
+        'with_delivery_rider' => ['label' => 'Left the sorting facility', 'note' => 'Your delivery rider has your parcel.'],
+        'delivery_attempted' => ['label' => 'Delivery attempted', 'note' => true],
+        'refused' => ['label' => 'Parcel refused', 'note' => true],
+        'returned_to_facility' => ['label' => 'Back at the sorting facility', 'note' => true],
     ];
 
     /**
@@ -38,18 +45,22 @@ class OrderTimeline
     {
         $entries = [];
 
+        $shipment = $order->relationLoaded('shipment') ? $order->shipment : null;
+        $hub = $shipment?->isHubFlow() ?? false;
+
         foreach ($order->statusHistories as $history) {
             $entries[] = [
                 'status' => $history->to_status,
-                'label' => SellerOrderStatus::tryFrom($history->to_status)?->label() ?? $history->to_status,
+                // On the hub flow the order moves to "shipping" when the pickup rider scans the waybill.
+                'label' => $hub && $history->to_status === SellerOrderStatus::Shipping->value
+                    ? 'Picked up: on the way to the sorting facility'
+                    : (SellerOrderStatus::tryFrom($history->to_status)?->label() ?? $history->to_status),
                 'note' => $history->note,
                 'at' => $history->created_at,
                 'source' => 'order',
                 'sequence' => $history->id,
             ];
         }
-
-        $shipment = $order->relationLoaded('shipment') ? $order->shipment : null;
 
         if ($shipment && $shipment->relationLoaded('statusHistories')) {
             foreach ($shipment->statusHistories as $history) {
@@ -92,7 +103,9 @@ class OrderTimeline
      */
     private const FLOW_RANK = [
         'pending' => 0, 'unpaid' => 0, 'processing' => 1, 'ready_for_pickup' => 2,
-        'shipment.assigned' => 3, 'shipment.arrived_at_pickup' => 4, 'shipping' => 5, 'shipment.in_transit' => 6,
+        'shipment.assigned' => 3, 'shipment.pickup_assigned' => 3, 'shipment.arrived_at_pickup' => 4, 'shipping' => 5, 'shipment.in_transit' => 6,
+        'shipment.received_at_facility' => 6, 'shipment.with_delivery_rider' => 6, 'shipment.returned_to_facility' => 9,
+        'shipment.delivery_attempted' => 8, 'shipment.refused' => 8,
         'shipment.out_for_delivery' => 7, 'shipment.failed_delivery' => 8, 'shipment.customer_unavailable' => 8,
         'shipment.rescheduled' => 9, 'delivered' => 10, 'completed' => 11,
     ];

@@ -63,6 +63,7 @@ class Shipments extends Controller
                     'id' => $shipment->id,
                     'tracking_number' => $shipment->tracking_number,
                     'status' => $shipment->status->value,
+                    'tracking' => $shipment->tracking(),
                     'order' => $shipment->sellerOrder?->only(['id', 'reference']),
                     'shop' => $shipment->sellerOrder?->shop?->name,
                     'partner' => $shipment->logisticsPartner?->name,

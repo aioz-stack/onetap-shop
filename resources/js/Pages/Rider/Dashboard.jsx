@@ -2,11 +2,11 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { icon } from '../../Components/AppIcon';
 import JobCard from '../../Components/rider/JobCard';
 import ShiftControls from '../../Components/rider/ShiftControls';
-import { Card, EmptyState, StatCard } from '../../Components/ui';
+import { Card, EmptyState, StatCard, TRACKING_STAGES } from '../../Components/ui';
 import RiderLayout from '../../Layouts/RiderLayout';
 import { formatMoney, formatNumber } from '../../lib/format';
 
-export default function Dashboard({ rider, stats, jobs }) {
+export default function Dashboard({ rider, stats, jobs, tracking }) {
   const { auth } = usePage().props;
 
   return (
@@ -31,6 +31,25 @@ export default function Dashboard({ rider, stats, jobs }) {
             <StatCard compact label="COD collected today" value={formatMoney(stats.codToday)} hint={`${formatMoney(stats.codUnremitted)} still to remit`} icon={icon('cash')} tone="orange" />
             <StatCard compact label="Earned today" value={formatMoney(stats.earningsToday)} hint={`${formatMoney(stats.ratePerDelivery)} per delivery`} icon={icon('wallet')} tone="success" />
           </div>
+
+          {tracking && (
+            <section>
+              <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">My parcels by stage</h2>
+              <div className="grid grid-cols-2 gap-3">
+                {TRACKING_STAGES.map((stage) => (
+                  <StatCard
+                    key={stage.key}
+                    compact
+                    label={stage.key === 'delivered' ? 'Delivered today' : stage.label}
+                    value={formatNumber(tracking[stage.key] ?? 0)}
+                    icon={icon(stage.icon)}
+                    tone={stage.tone}
+                    hint={{ to_ship: 'To collect from sellers', sorting_facility: 'Drop at the facility', out_for_delivery: 'To deliver' }[stage.key]}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
           {stats.failedToday > 0 && (
             <Link href="/rider/deliveries?tab=issues" className="block rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400">

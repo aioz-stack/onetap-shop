@@ -25,7 +25,7 @@ class User extends Authenticatable
      *
      * @var list<RoleName>
      */
-    public const ROLE_PRECEDENCE = [RoleName::Admin, RoleName::Logistics, RoleName::Rider, RoleName::Seller, RoleName::Customer];
+    public const ROLE_PRECEDENCE = [RoleName::Admin, RoleName::Hub, RoleName::Logistics, RoleName::Rider, RoleName::Seller, RoleName::Customer];
 
     /**
      * Mirrors the column defaults so freshly created models behave like reloaded ones.
@@ -112,6 +112,16 @@ class User extends Authenticatable
     public function riderProfile(): HasOne
     {
         return $this->hasOne(RiderProfile::class);
+    }
+
+    /**
+     * Sorting facilities this user works at (hub staff).
+     *
+     * @return BelongsToMany<SortingFacility, $this>
+     */
+    public function sortingFacilities(): BelongsToMany
+    {
+        return $this->belongsToMany(SortingFacility::class)->withTimestamps();
     }
 
     /**
@@ -278,6 +288,7 @@ class User extends Authenticatable
     {
         return match ($this->primaryRole()) {
             RoleName::Admin => 'admin.dashboard',
+            RoleName::Hub => 'hub.dashboard',
             RoleName::Logistics => 'logistics.dashboard',
             RoleName::Rider => 'rider.dashboard',
             RoleName::Seller => 'seller.dashboard',

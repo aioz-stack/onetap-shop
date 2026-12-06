@@ -66,6 +66,8 @@ class CustomerOrderResource extends JsonResource
                 'status' => $this->shipment->status->value,
                 'status_label' => $this->shipment->status->label(),
             ] : null),
+            // To Ship → Sorting Facility → Out for Delivery → Successfully Delivered, from the parcel's scans.
+            'tracking' => $this->whenLoaded('shipment', fn () => $this->tracking()),
             'refund' => $openRefund ? ['id' => $openRefund->id, 'status' => $openRefund->status->value, 'amount' => $openRefund->amount, 'reason' => $openRefund->reason] : null,
             'can' => [
                 'cancel' => in_array($this->status, CustomerOrderService::CANCELLABLE, true),

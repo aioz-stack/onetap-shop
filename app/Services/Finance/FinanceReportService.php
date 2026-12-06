@@ -2,10 +2,15 @@
 
 namespace App\Services\Finance;
 
+use App\Enums\CollectionStatus;
+use App\Enums\RemittanceStatus;
 use App\Enums\SellerOrderStatus;
 use App\Enums\ShipmentStatus;
 use App\Enums\TransactionType;
 use App\Enums\WithdrawalStatus;
+use App\Models\PartnerRemittance;
+use App\Models\RiderCollection;
+use App\Models\RiderRemittance;
 use App\Models\SellerOrder;
 use App\Models\Shipment;
 use App\Models\Transaction;
@@ -79,6 +84,37 @@ class FinanceReportService
         }
 
         return $rows;
+    }
+
+    /**
+     * Where the COD cash is: collected by riders → counted by partners → settled with Onetap.
+     * Cash is expected to move up the chain the same day; anything older is overdue.
+     *
+     * @return array<string, string|int>
+     */
+    public function cod(): array
+    {
+        $collections = fn () => RiderCollection::query();
+        $notSettled = fn () => $collections()->where('status', '!=', CollectionStatus::RemittedToAdmin);
+        $overdue = fn () => $notSettled()->whereDate('collected_at', '<', today());
+
+        return [
+            'collected' => $this->sum($collections(), 'amount_collected'),
+            'collectedToday' => $this->sum($collections()->whereDate('collected_at', today()), 'amount_collected'),
+            'remittedByRiders' => $this->sum($collections()->whereNotNull('rider_remittance_id'), 'amount_collected'),
+            'receivedByPartners' => $this->sum($collections()->whereIn('status', [CollectionStatus::Remitted, CollectionStatus::RemittedToAdmin]), 'amount_collected'),
+            'remittedByPartners' => $this->sum($collections()->whereNotNull('partner_remittance_id'), 'amount_collected'),
+            'remittedToAdmin' => $this->sum($collections()->where('status', CollectionStatus::RemittedToAdmin), 'amount_collected'),
+            'outstanding' => $this->sum($notSettled(), 'amount_collected'),
+            'withRiders' => $this->sum($collections()->whereNull('rider_remittance_id'), 'amount_collected'),
+            'pendingRiderRemittances' => $this->sum(RiderRemittance::query()->whereIn('status', [RemittanceStatus::Submitted, RemittanceStatus::Disputed]), 'remitted_amount'),
+            'pendingPartnerRemittances' => $this->sum(PartnerRemittance::query()->whereIn('status', [RemittanceStatus::Submitted, RemittanceStatus::Disputed]), 'remitted_amount'),
+            'overdue' => $this->sum($overdue(), 'amount_collected'),
+            'overdueCount' => $overdue()->count(),
+            'overdueWithRiders' => $this->sum($overdue()->whereNull('rider_remittance_id'), 'amount_collected'),
+            'overdueWithPartners' => $this->sum($overdue()->whereNotNull('rider_remittance_id'), 'amount_collected'),
+            'discrepancies' => $collections()->where('status', CollectionStatus::Discrepancy)->count(),
+        ];
     }
 
     private function sum($query, string $column): string

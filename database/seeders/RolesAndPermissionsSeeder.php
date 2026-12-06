@@ -49,6 +49,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'logistics.coverage.manage' => [RoleName::Logistics],
             'logistics.finance.manage' => [RoleName::Logistics],
         ],
+        'hub' => [
+            'hub.dashboard.view' => [RoleName::Hub],
+            'hub.parcels.manage' => [RoleName::Hub],
+        ],
         'rider' => [
             'rider.dashboard.view' => [RoleName::Rider],
             'rider.deliveries.update' => [RoleName::Rider],

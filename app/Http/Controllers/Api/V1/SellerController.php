@@ -134,10 +134,10 @@ class SellerController extends Controller
     public function orders(Request $request): JsonResponse
     {
         $tabs = SellerOrderStatus::tabs();
-        $validated = $request->validate(['tab' => ['nullable', Rule::in(array_keys($tabs))]]);
+        $validated = $request->validate(['tab' => ['nullable', Rule::in([...array_keys($tabs), ...array_keys(SellerOrderStatus::LEGACY_TABS)])]]);
         $page = $this->shop($request)->sellerOrders()
-            ->with(['order:id,order_number,payment_method,placed_at,user_id', 'order.customer:id,name', 'items', 'shipment:id,seller_order_id,tracking_number,status'])
-            ->when($validated['tab'] ?? null, fn ($query, $tab) => $query->whereIn('status', $tabs[$tab]['statuses']))
+            ->with(['order:id,order_number,payment_method,placed_at,user_id', 'order.customer:id,name', 'items', 'shipment:id,seller_order_id,tracking_number,status,flow'])
+            ->when($validated['tab'] ?? null, fn ($query, $tab) => $query->inTab($tab))
             ->latest('id')
             ->paginate(20);
 
@@ -243,6 +243,7 @@ class SellerController extends Controller
             'id' => $order->id,
             'reference' => $order->reference,
             'status' => $order->status->value,
+            'tracking' => $order->tracking(),
             'customer' => $order->order?->customer?->name,
             'payment_method' => $order->order?->payment_method->value,
             'items' => $order->items->map(fn ($item) => ['product_name' => $item->product_name, 'variation' => $item->variation_label, 'quantity' => $item->quantity, 'unit_price' => $item->unit_price, 'line_total' => $item->line_total]),

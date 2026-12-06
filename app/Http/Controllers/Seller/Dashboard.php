@@ -6,6 +6,7 @@ use App\Enums\SellerOrderStatus;
 use App\Models\ProductVariation;
 use App\Models\SellerOrder;
 use App\Support\Money;
+use App\Support\OrderTracking;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -51,6 +52,7 @@ class Dashboard extends SellerController
                 'pendingBalance' => Money::format($shop->balance?->pending_balance),
             ],
             'chart' => $chart,
+            'tracking' => OrderTracking::orderCounts($orders),
             'toShip' => $orders()
                 ->whereIn('status', [SellerOrderStatus::Pending, SellerOrderStatus::Processing])
                 ->with('order:id,order_number,placed_at')
