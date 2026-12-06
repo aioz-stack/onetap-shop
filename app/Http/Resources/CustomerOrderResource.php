@@ -33,8 +33,6 @@ class CustomerOrderResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'items_subtotal' => $this->items_subtotal,
-            'admin_fee_rate' => $this->admin_fee_rate,
-            'admin_fee' => $this->admin_fee,
             'shipping_fee' => $this->shipping_fee,
             'rider_fee' => $this->shipping_fee,
             'pricing' => $this->resource->pricing(),
@@ -68,7 +66,7 @@ class CustomerOrderResource extends JsonResource
                 'status' => $this->shipment->status->value,
                 'status_label' => $this->shipment->status->label(),
             ] : null),
-            'refund' => $openRefund ? ['id' => $openRefund->id, 'status' => $openRefund->status->value, 'items_amount' => $openRefund->items_amount, 'admin_fee' => $openRefund->admin_fee, 'amount' => $openRefund->amount, 'reason' => $openRefund->reason] : null,
+            'refund' => $openRefund ? ['id' => $openRefund->id, 'status' => $openRefund->status->value, 'amount' => $openRefund->amount, 'reason' => $openRefund->reason] : null,
             'can' => [
                 'cancel' => in_array($this->status, CustomerOrderService::CANCELLABLE, true),
                 'confirm_received' => $this->status === SellerOrderStatus::Delivered,

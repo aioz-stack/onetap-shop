@@ -14,7 +14,15 @@
 - Addresses are shown in one format: street, barangay, city, province, region.
 - Existing addresses outside Tuguegarao are kept as they are; editing one requires picking a Tuguegarao barangay.
 
-### 2026-12-07 — Standard pricing: 5.61% customer admin fee
+### 2026-12-07 — Admin fee charged to sellers
+
+**Changed**
+- The 5.61% admin fee is now deducted from the seller's earning and is no longer added to the customer's total. Customers pay products + rider fee − voucher; COD amounts and payments follow.
+- Customer pages and API responses no longer show the admin fee. Seller and admin order pages show "Customer pays" and the seller settlement (product total − admin fee − shop voucher = earning) side by side. Seller dashboard, income statement and the seller API show admin fees deducted.
+- Refunds return the products only; the seller's earning is clawed back and the full admin fee reversed.
+- Finance reports count admin fees from completed orders (like commission). The setting is now "Seller admin fee" and is not public.
+
+### 2026-12-07 — Standard pricing: 5.61% admin fee (first version, customer-paid; superseded above)
 
 **Added**
 - `OrderPricingService`: the one pricing rule for the whole system — `total = products + products × 5.61% + rider fee − voucher`, admin fee rounded half-up to the centavo, per seller order (order = sum of shops).

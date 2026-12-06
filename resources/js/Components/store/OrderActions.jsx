@@ -17,7 +17,7 @@ export default function OrderActions({ order, showDetails = true }) {
         <ActionButton
           url={`${base}/refund`}
           label="Return / refund"
-          message={`Tell us what went wrong. A full refund returns ${formatMoney(Number(order.items_subtotal) + Number(order.admin_fee ?? 0))}: products ${formatMoney(order.items_subtotal)} plus the ${formatMoney(order.admin_fee ?? 0)} admin fee. The rider fee is not refunded.`}
+          message={`Tell us what went wrong. You can ask for up to ${formatMoney(order.items_subtotal)} (the rider fee is not refunded).`}
           confirmLabel="Send request"
           fields={[
             { name: 'reason', label: 'Reason', type: 'text', required: true, placeholder: 'e.g. Item arrived damaged' },

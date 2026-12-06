@@ -13,15 +13,17 @@ beforeEach(function () {
     $this->pricing = app(OrderPricingService::class);
 });
 
-test('the standard formula is products + 5.61% admin fee + rider fee', function () {
+test('the customer pays products + rider fee; the seller pays the 5.61% admin fee', function () {
     expect($this->pricing->adminFeeRate())->toBe('5.61')
         ->and($this->pricing->quote('1000.00', '59.00'))->toBe([
             'items_subtotal' => '1000.00',
-            'admin_fee_rate' => '5.61',
-            'admin_fee' => '56.10',
             'rider_fee' => '59.00',
             'discount' => '0.00',
-            'total' => '1115.10',
+            'total' => '1059.00',
+            'admin_fee_rate' => '5.61',
+            'admin_fee' => '56.10',
+            'seller_discount' => '0.00',
+            'seller_earning' => '943.90',
         ]);
 });
 
@@ -35,45 +37,42 @@ test('the admin fee rounds half-up to the centavo without float drift', function
         ->and(Money::round('-1.005'))->toBe('-1.01');
 });
 
-test('vouchers come off the total but never change the admin fee base', function () {
-    $quote = $this->pricing->quote('400.00', '59.00', '50.00');
+test('shop vouchers lower the customer total and the seller earning; platform vouchers only the total', function () {
+    $shopVoucher = $this->pricing->quote('400.00', '59.00', '50.00');
+    $platformVoucher = $this->pricing->quote('400.00', '59.00', '50.00', null, '0.00');
 
-    expect($quote['admin_fee'])->toBe('22.44')
-        ->and($quote['total'])->toBe('431.44');
+    expect($shopVoucher['total'])->toBe('409.00')
+        ->and($shopVoucher['admin_fee'])->toBe('22.44')         // always on the full product total
+        ->and($shopVoucher['seller_earning'])->toBe('327.56')
+        ->and($platformVoucher['total'])->toBe('409.00')
+        ->and($platformVoucher['seller_earning'])->toBe('377.56');
 });
 
-test('combining shops sums per-shop fees so the order equals its parts', function () {
+test('combining shops sums per-shop amounts so the order equals its parts', function () {
     $a = $this->pricing->quote('300.00', '59.00');
     $b = $this->pricing->quote('450.00', '59.00');
 
     expect($this->pricing->combine([$a, $b]))->toBe([
         'items_subtotal' => '750.00',
-        'admin_fee' => '42.08',
         'rider_fee' => '118.00',
         'discount' => '0.00',
-        'total' => '910.08',
+        'total' => '868.00',
+        'admin_fee' => '42.08',
     ]);
 });
 
-test('the rate is a setting, and placed orders keep the rate they were priced at', function () {
+test('customers never see the admin fee; sellers see it deducted, at the rate the order was placed with', function () {
     $order = SellerOrder::factory()->status(SellerOrderStatus::Delivered)->create();
     app(SettingsService::class)->set('finance', 'admin_fee_rate', '7.00');
 
     expect($this->pricing->adminFeeRate())->toBe('7.00')
-        ->and($this->pricing->breakdown($order->fresh()))->toBe([
+        ->and($order->fresh()->pricing())->toBe(['items_subtotal' => '300.00', 'rider_fee' => '59.00', 'discount' => '0.00', 'total' => '359.00'])
+        ->and($order->fresh()->settlement())->toBe([
             'items_subtotal' => '300.00',
             'admin_fee_rate' => '5.61',
             'admin_fee' => '16.83',
-            'rider_fee' => '59.00',
-            'discount' => '0.00',
-            'total' => '375.83',
+            'seller_discount' => '0.00',
+            'commission' => '0.00',
+            'seller_earning' => '283.17',
         ]);
-});
-
-test('refunds return the admin fee on the refunded products, never more than was charged', function () {
-    $order = SellerOrder::factory()->status(SellerOrderStatus::Delivered)->create();
-
-    expect($this->pricing->refundableAdminFee($order, '300.00'))->toBe('16.83')
-        ->and($this->pricing->refundableAdminFee($order, '100.00'))->toBe('5.61')
-        ->and($this->pricing->refundableAdminFee($order, '299.99'))->toBe('16.83');
 });

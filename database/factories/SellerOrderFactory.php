@@ -30,21 +30,21 @@ class SellerOrderFactory extends Factory
                 'items_subtotal' => '300.00',
                 'admin_fee_total' => '16.83',
                 'shipping_total' => '59.00',
-                'grand_total' => '375.83',
+                'grand_total' => '359.00',
                 'placed_at' => now(),
             ])->id,
             'shop_id' => Shop::factory(),
             'reference' => 'SO-'.Str::upper(Str::random(10)),
             'status' => SellerOrderStatus::Pending,
-            // Standard pricing: 300.00 + 5.61% admin fee (16.83) + 59.00 rider fee.
+            // Standard pricing: customer pays 300.00 + 59.00 rider fee; the seller pays the 5.61% admin fee (16.83).
             'items_subtotal' => '300.00',
             'admin_fee_rate' => '5.61',
             'admin_fee' => '16.83',
             'shipping_fee' => '59.00',
-            'total' => '375.83',
-            'commission_rate' => '5.00',
-            'commission_amount' => '15.00',
-            'seller_earning' => '285.00',
+            'total' => '359.00',
+            'commission_rate' => '0.00',
+            'commission_amount' => '0.00',
+            'seller_earning' => '283.17', // 300.00 − 16.83 admin fee
         ];
     }
 

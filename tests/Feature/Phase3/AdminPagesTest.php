@@ -112,7 +112,7 @@ test('the dashboard counts orders by status and charts recent sales', function (
             ->where('stats.pendingOrders', 1)
             ->where('stats.completedOrders', 1)
             ->where('stats.cancelledOrders', 1)
-            ->where('stats.revenue', '15.00')
+            ->where('stats.revenue', '16.83')   // the seller-paid admin fee (5.61% of ₱300)
             ->has('salesChart.labels', 30)
             ->where('salesChart.orders.29', 2));
 });

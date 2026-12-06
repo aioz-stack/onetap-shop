@@ -69,9 +69,9 @@ test('Onetap funds platform vouchers: the seller is paid in full', function () {
 
     $sellerOrder = Order::query()->sole()->sellerOrders()->sole();
     expect($sellerOrder->discount)->toBe('50.00')
-        ->and($sellerOrder->total)->toBe('431.44')
-        ->and($sellerOrder->commission_amount)->toBe('0.00')    // no seller commission
-        ->and($sellerOrder->seller_earning)->toBe('400.00');    // not reduced by the voucher
+        ->and($sellerOrder->total)->toBe('409.00')
+        ->and($sellerOrder->admin_fee)->toBe('22.44')
+        ->and($sellerOrder->seller_earning)->toBe('377.56');    // 400 − 22.44 admin fee, not reduced by the voucher
 
     // Completion books the voucher cost against marketplace revenue.
     $status = app(OrderStatusService::class);
@@ -99,7 +99,7 @@ test('shop vouchers still come out of the seller earning', function () {
     $this->actingAs($this->customer)->post('/checkout', ['address_id' => $this->address->id, 'payment_method' => 'cod', 'vouchers' => [$this->shop->id => 'SAVE50']])->assertSessionHasNoErrors();
 
     $sellerOrder = Order::query()->sole()->sellerOrders()->sole();
-    expect($sellerOrder->commission_amount)->toBe('0.00')->and($sellerOrder->seller_earning)->toBe('350.00');
+    expect($sellerOrder->commission_amount)->toBe('0.00')->and($sellerOrder->seller_earning)->toBe('327.56');
 });
 
 test('a platform voucher works once per order', function () {

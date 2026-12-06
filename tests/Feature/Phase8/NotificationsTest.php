@@ -57,7 +57,7 @@ test('delivery moments reach the customer and failures reach the partner', funct
     $statuses = app(ShipmentStatusService::class);
 
     $statuses->transition($shipment, ShipmentStatus::OutForDelivery);
-    expect(alertsFor($customer, 'delivery.out')->first()->body)->toContain('Please prepare ₱375.83');
+    expect(alertsFor($customer, 'delivery.out')->first()->body)->toContain('Please prepare ₱359.00');
 
     $statuses->transition($shipment->fresh(), ShipmentStatus::CustomerUnavailable, null, 'Nobody home');
     expect(alertsFor($customer, 'delivery.failed')->first()->title)->toBe('We missed you')

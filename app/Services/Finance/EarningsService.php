@@ -42,7 +42,7 @@ class EarningsService
                 ]);
             }
 
-            // The customer-paid admin fee is marketplace revenue. It is booked once, on completion.
+            // The admin fee is deducted from the seller's proceeds and is marketplace revenue. Booked once, on completion.
             if (bccomp((string) $order->admin_fee, '0', 2) > 0) {
                 $this->ledger->record(TransactionType::AdminFee, TransactionDirection::Credit, (string) $order->admin_fee, $order, [
                     'description' => "Admin fee ({$order->admin_fee_rate}%) on {$order->reference}",

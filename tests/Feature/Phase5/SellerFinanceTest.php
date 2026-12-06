@@ -70,8 +70,9 @@ test('the income statement summarizes completed orders for the month', function 
     $this->actingAs($this->seller)->withSession(['auth.password_confirmed_at' => time()])->get('/seller/finance/statement')
         ->assertInertia(fn (Assert $page) => $page
             ->where('statement.gross_sales', '300.00')
-            ->where('statement.commission', '15.00')
-            ->where('statement.net_income', '285.00')
+            ->where('statement.commission', '0.00')
+            ->where('statement.admin_fees', '16.83')
+            ->where('statement.net_income', '283.17')
             ->where('statement.orders', 1)
             ->has('details.data', 1));
 

@@ -50,9 +50,9 @@ class SettingsSchema
             ],
             'finance' => [
                 'label' => 'Finance',
-                'description' => 'Customer admin fee and seller payout rules. Sellers pay no commission: the admin fee is the marketplace fee.',
+                'description' => 'Seller admin fee and payout rules. The admin fee is charged to sellers, never added to the customer total.',
                 'fields' => [
-                    'admin_fee_rate' => ['label' => 'Customer admin fee (%)', 'type' => 'number', 'rules' => ['required', 'numeric', 'min:0', 'max:50'], 'public' => true, 'default' => '5.61', 'hint' => 'Added to the product total at checkout: total = products + products × rate + rider fee. Applies to new orders; placed orders keep their rate.'],
+                    'admin_fee_rate' => ['label' => 'Seller admin fee (%)', 'type' => 'number', 'rules' => ['required', 'numeric', 'min:0', 'max:50'], 'public' => false, 'default' => '5.61', 'hint' => 'Deducted from the seller\'s earning: products × rate. Customers pay products + rider fee only. Applies to new orders; placed orders keep their rate.'],
 
                     'earnings_hold_days' => ['label' => 'Earnings hold (days)', 'type' => 'number', 'rules' => ['required', 'integer', 'min:0', 'max:60'], 'public' => false, 'default' => '3', 'hint' => 'Days after completion before earnings become withdrawable.'],
                     'min_withdrawal' => ['label' => 'Minimum withdrawal (₱)', 'type' => 'money', 'rules' => ['required', 'numeric', 'min:0'], 'public' => false, 'default' => '500.00'],

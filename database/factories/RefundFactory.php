@@ -24,7 +24,7 @@ class RefundFactory extends Factory
             'details' => 'The box was crushed.',
             'items_amount' => '300.00',
             'admin_fee' => '16.83',
-            'amount' => '316.83',
+            'amount' => '300.00',
             'status' => RefundStatus::Requested,
         ];
     }

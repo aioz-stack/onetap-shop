@@ -137,13 +137,13 @@ erDiagram
 | --- | --- |
 | shopping_carts | user_id FK uniq |
 | cart_items | shopping_cart_id FK cascade, product_variation_id FK, quantity, is_selected; uniq(cart, variation) |
-| orders | order_number uniq, user_id FK, payment_method, payment_status, items_subtotal, admin_fee_total, shipping_total, discount_total, grand_total, voucher_id FK null, notes, placed_at |
+| orders | order_number uniq, user_id FK, payment_method, payment_status, items_subtotal, admin_fee_total (sum of seller-paid fees; not in grand_total), shipping_total, discount_total, grand_total, voucher_id FK null, notes, placed_at |
 | order_addresses | order_id FK uniq, snapshot of recipient/phone/region/province/city/barangay/street/postal/lat/lng |
-| seller_orders | order_id FK, shop_id FK, reference uniq, status, items_subtotal, admin_fee_rate, admin_fee, shipping_fee (the rider fee), discount, total (= items_subtotal + admin_fee + shipping_fee − discount), commission_rate (0 since 2026-12-07), commission_amount, seller_earning, cancelled_reason, cancelled_by, paid_at, shipped_at, delivered_at, completed_at, cancelled_at; idx(shop_id, status) |
+| seller_orders | order_id FK, shop_id FK, reference uniq, status, items_subtotal, admin_fee_rate, admin_fee, shipping_fee (the rider fee), discount, total (customer pays = items_subtotal + shipping_fee − discount), seller_earning (= items_subtotal − admin_fee − shop-funded discount), commission_rate (0 since 2026-12-07), commission_amount, seller_earning, cancelled_reason, cancelled_by, paid_at, shipped_at, delivered_at, completed_at, cancelled_at; idx(shop_id, status) |
 | order_items | seller_order_id FK, product_id FK, product_variation_id FK, product_name, variation_label, unit_price, quantity, line_total |
 | order_status_histories | seller_order_id FK, from_status, to_status, note, user_id FK null |
 | payments | order_id FK, method [cod/gcash/maya/card], provider, provider_ref, amount, status [pending/paid/failed/refunded], paid_at |
-| refunds | seller_order_id FK, user_id FK, reason, details, evidence json, items_amount, admin_fee, amount (= items_amount + admin_fee), status [requested/approved/rejected/refunded], resolved_by FK, resolved_at |
+| refunds | seller_order_id FK, user_id FK, reason, details, evidence json, items_amount, admin_fee (seller fee reversed), amount (= items_amount, refunded to the customer), status [requested/approved/rejected/refunded], resolved_by FK, resolved_at |
 
 ### Logistics
 | Table | Key columns |

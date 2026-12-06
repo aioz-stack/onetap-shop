@@ -67,13 +67,23 @@ class SellerOrder extends Model
     }
 
     /**
-     * The stored price breakdown (products, admin fee, rider fee, discount, total) from the centralized pricing rule.
+     * What the customer pays (products, rider fee, voucher, total). Never includes the seller's admin fee.
      *
-     * @return array{items_subtotal: string, admin_fee_rate: string, admin_fee: string, rider_fee: string, discount: string, total: string}
+     * @return array{items_subtotal: string, rider_fee: string, discount: string, total: string}
      */
     public function pricing(): array
     {
-        return app(\App\Services\Ordering\OrderPricingService::class)->breakdown($this);
+        return app(\App\Services\Ordering\OrderPricingService::class)->customerBreakdown($this);
+    }
+
+    /**
+     * The seller's side: product total, admin fee, shop-funded voucher and earning.
+     *
+     * @return array{items_subtotal: string, admin_fee_rate: string, admin_fee: string, seller_discount: string, commission: string, seller_earning: string}
+     */
+    public function settlement(): array
+    {
+        return app(\App\Services\Ordering\OrderPricingService::class)->sellerBreakdown($this);
     }
 
     /**

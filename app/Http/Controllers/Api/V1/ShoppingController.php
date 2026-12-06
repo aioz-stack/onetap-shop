@@ -138,7 +138,7 @@ class ShoppingController extends Controller
             'data' => [
                 'order_number' => $order->order_number,
                 'items_subtotal' => $order->items_subtotal,
-                'admin_fee_total' => $order->admin_fee_total,
+
                 'shipping_total' => $order->shipping_total,
                 'discount_total' => $order->discount_total,
                 'grand_total' => $order->grand_total,

@@ -37,6 +37,7 @@ class Dashboard extends SellerController
             'shop' => $shop->only(['id', 'name', 'slug', 'status', 'vacation_mode']),
             'stats' => [
                 'totalSales' => Money::format($orders()->where('status', SellerOrderStatus::Completed)->sum('items_subtotal')),
+                'adminFees' => Money::format($orders()->where('status', SellerOrderStatus::Completed)->sum('admin_fee')),
                 'orders' => $orders()->count(),
                 'pendingOrders' => $orders()->whereIn('status', SellerOrderStatus::tabs()['to_ship']['statuses'])->count(),
                 'productsSold' => (int) $shop->products()->withTrashed()->sum('sold_count'),

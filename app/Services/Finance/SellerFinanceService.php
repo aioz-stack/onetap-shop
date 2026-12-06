@@ -74,6 +74,7 @@ class SellerFinanceService
             'statement' => [
                 'gross_sales' => Money::format((clone $completed)->sum('items_subtotal')),
                 'vouchers' => Money::format((clone $completed)->sum('discount')),
+                'admin_fees' => Money::format((clone $completed)->sum('admin_fee')),
                 'commission' => Money::format((clone $completed)->sum('commission_amount')),
                 'net_income' => Money::format((clone $completed)->sum('seller_earning')),
                 'orders' => (clone $completed)->count(),
@@ -94,6 +95,7 @@ class SellerFinanceService
             'completed_at' => $order->completed_at?->toIso8601String(),
             'items_subtotal' => $order->items_subtotal,
             'discount' => $order->discount,
+            'admin_fee' => $order->admin_fee,
             'commission_amount' => $order->commission_amount,
             'seller_earning' => $order->seller_earning,
             'released' => (bool) $order->earnings_released_at,

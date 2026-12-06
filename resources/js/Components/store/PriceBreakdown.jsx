@@ -1,25 +1,17 @@
 import { formatMoney } from '../../lib/format';
 
 /**
- * The marketplace pricing rule, shown the same way in every panel:
- * products + admin fee (5.61%) + rider fee − voucher = total.
+ * What the customer pays, shown the same way in every panel: products + rider fee − voucher = total.
+ * The admin fee is charged to the seller and is never part of this breakdown (see SellerEarningBreakdown).
  *
  * Every amount comes from the server (OrderPricingService); this component never computes money itself,
  * so what the customer sees always matches the stored order, the COD amount and the reports.
  *
- * @param {{ items_subtotal: string, admin_fee_rate?: string|null, admin_fee: string, rider_fee: string, discount?: string, total: string }} pricing
+ * @param {{ items_subtotal: string, rider_fee: string, discount?: string, total: string }} pricing
  */
-export default function PriceBreakdown({
-  pricing,
-  itemsLabel = 'Product subtotal',
-  riderFeeLabel = 'Rider fee',
-  totalLabel = 'Total',
-  freeDelivery = false,
-  className = '',
-}) {
+export default function PriceBreakdown({ pricing, itemsLabel = 'Product subtotal', riderFeeLabel = 'Rider fee', totalLabel = 'Total', freeDelivery = false, className = '' }) {
   if (!pricing) return null;
 
-  const rate = pricing.admin_fee_rate != null ? `${Number(pricing.admin_fee_rate).toString()}%` : null;
   const row = 'flex justify-between gap-3 text-gray-600 dark:text-gray-400';
 
   return (
@@ -27,10 +19,6 @@ export default function PriceBreakdown({
       <div className={row}>
         <dt>{itemsLabel}</dt>
         <dd>{formatMoney(pricing.items_subtotal)}</dd>
-      </div>
-      <div className={row}>
-        <dt>Admin fee{rate ? ` (${rate})` : ''}</dt>
-        <dd>{formatMoney(pricing.admin_fee)}</dd>
       </div>
       <div className={row}>
         <dt>{riderFeeLabel}</dt>
@@ -45,6 +33,47 @@ export default function PriceBreakdown({
       <div className="flex justify-between gap-3 border-t border-gray-100 pt-3 text-base font-semibold text-gray-800 dark:border-gray-800 dark:text-white/90">
         <dt>{totalLabel}</dt>
         <dd>{formatMoney(pricing.total)}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/**
+ * The seller's side of an order: product total − admin fee (5.61%) − shop-funded voucher = seller earning.
+ *
+ * @param {{ items_subtotal: string, admin_fee_rate: string, admin_fee: string, seller_discount: string, commission: string, seller_earning: string }} settlement
+ */
+export function SellerEarningBreakdown({ settlement, earningLabel = 'Seller earns', className = '' }) {
+  if (!settlement) return null;
+
+  const row = 'flex justify-between gap-3 text-gray-600 dark:text-gray-400';
+  const rate = Number(settlement.admin_fee_rate) > 0 ? ` (${Number(settlement.admin_fee_rate).toString()}%)` : '';
+
+  return (
+    <dl className={`space-y-2 text-sm ${className}`} data-testid="seller-earning-breakdown">
+      <div className={row}>
+        <dt>Product total</dt>
+        <dd>{formatMoney(settlement.items_subtotal)}</dd>
+      </div>
+      <div className={row}>
+        <dt>Admin fee{rate}</dt>
+        <dd>−{formatMoney(settlement.admin_fee)}</dd>
+      </div>
+      {Number(settlement.seller_discount) > 0 && (
+        <div className={row}>
+          <dt>Shop voucher</dt>
+          <dd>−{formatMoney(settlement.seller_discount)}</dd>
+        </div>
+      )}
+      {Number(settlement.commission) > 0 && (
+        <div className={row}>
+          <dt>Commission (older order)</dt>
+          <dd>−{formatMoney(settlement.commission)}</dd>
+        </div>
+      )}
+      <div className="flex justify-between gap-3 border-t border-gray-100 pt-3 font-semibold text-brand-700 dark:border-gray-800 dark:text-brand-400">
+        <dt>{earningLabel}</dt>
+        <dd>{formatMoney(settlement.seller_earning)}</dd>
       </div>
     </dl>
   );

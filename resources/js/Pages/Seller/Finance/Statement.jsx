@@ -7,7 +7,8 @@ export default function Statement({ month, monthLabel, statement, details, month
   const rows = [
     ['Gross sales (items)', statement.gross_sales, ''],
     ['Shop vouchers', statement.vouchers, '−'],
-    ['Onetap commission', statement.commission, '−'],
+    ['Admin fee', statement.admin_fees, '−'],
+    ...(Number(statement.commission) > 0 ? [['Onetap commission (older orders)', statement.commission, '−']] : []),
   ];
 
   return (
@@ -45,7 +46,7 @@ export default function Statement({ month, monthLabel, statement, details, month
             { key: 'completed_at', label: 'Completed', className: 'whitespace-nowrap', render: (row) => formatDate(row.completed_at) },
             { key: 'items_subtotal', label: 'Items', render: (row) => formatMoney(row.items_subtotal) },
             { key: 'discount', label: 'Voucher', render: (row) => (Number(row.discount) ? `−${formatMoney(row.discount)}` : '—') },
-            { key: 'commission_amount', label: 'Commission', render: (row) => `−${formatMoney(row.commission_amount)}` },
+            { key: 'admin_fee', label: 'Admin fee', render: (row) => `−${formatMoney(Number(row.admin_fee) + Number(row.commission_amount))}` },
             { key: 'seller_earning', label: 'Your income', className: 'font-semibold', render: (row) => formatMoney(row.seller_earning) },
             { key: 'released', label: '', render: (row) => <Badge tone={row.released ? 'success' : 'warning'}>{row.released ? 'Available' : 'On hold'}</Badge> },
           ]}

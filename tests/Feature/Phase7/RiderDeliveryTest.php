@@ -32,7 +32,7 @@ beforeEach(function () {
     $this->operator = $this->partner->owner;
     $this->rider = RiderProfile::factory()->create(['logistics_partner_id' => $this->partner->id, 'availability' => 'offline']);
     $this->shipment = Shipment::factory()->create(['logistics_partner_id' => $this->partner->id]);
-    $this->shipment->sellerOrder->order->payments()->create(['method' => PaymentMethod::Cod, 'amount' => '375.83', 'status' => PaymentStatus::Pending]);
+    $this->shipment->sellerOrder->order->payments()->create(['method' => PaymentMethod::Cod, 'amount' => '359.00', 'status' => PaymentStatus::Pending]);
     app(DispatchService::class)->assign($this->shipment, $this->rider, $this->operator);
 });
 
@@ -63,7 +63,7 @@ function deliver(RiderProfile $rider, Shipment $shipment, array $data = [])
         'photo' => UploadedFile::fake()->image('proof.jpg', 800, 600),
         'recipient_name' => 'Juan Dela Cruz',
         'recipient_relation' => 'Self',
-        'amount_collected' => '375.83',
+        'amount_collected' => '359.00',
         'lat' => '14.6760000',
         'lng' => '121.0437000',
     ]);
@@ -138,7 +138,7 @@ test('the full delivery flow records proof, COD and payment', function () {
         ->and($shipment->delivered_at)->not->toBeNull()
         ->and($shipment->proof->recipient_name)->toBe('Juan Dela Cruz')
         ->and((float) $shipment->proof->lat)->toBe(14.676)
-        ->and($shipment->collection->amount_collected)->toBe('375.83')
+        ->and($shipment->collection->amount_collected)->toBe('359.00')
         ->and($shipment->collection->status)->toBe(CollectionStatus::Collected)
         ->and($shipment->sellerOrder->status)->toBe(SellerOrderStatus::Delivered)
         ->and($shipment->sellerOrder->paid_at)->not->toBeNull()
@@ -150,7 +150,7 @@ test('the full delivery flow records proof, COD and payment', function () {
 
     $this->actingAs($this->rider->user)->get('/rider')->assertInertia(fn (Assert $page) => $page
         ->where('stats.completedToday', 1)
-        ->where('stats.codToday', '375.83')
+        ->where('stats.codToday', '359.00')
         ->where('stats.earningsToday', '35.00')
         ->where('stats.assigned', 0));
 });
@@ -283,17 +283,17 @@ test('riders remit collected cash and the partner confirms it', function () {
     toDoor($this->rider, $this->shipment);
     deliver($this->rider, $this->shipment);
 
-    $this->actingAs($this->rider->user)->get('/rider/cod')->assertInertia(fn (Assert $page) => $page->where('summary.inHand', '375.83')->has('collections', 1));
+    $this->actingAs($this->rider->user)->get('/rider/cod')->assertInertia(fn (Assert $page) => $page->where('summary.inHand', '359.00')->has('collections', 1));
 
-    $this->actingAs($this->rider->user)->post('/rider/cod/remit', ['amount' => '375.83'])->assertSessionHasNoErrors();
+    $this->actingAs($this->rider->user)->post('/rider/cod/remit', ['amount' => '359.00'])->assertSessionHasNoErrors();
     $remittance = RiderRemittance::query()->sole();
-    expect($remittance->expected_amount)->toBe('375.83')
+    expect($remittance->expected_amount)->toBe('359.00')
         ->and($remittance->status)->toBe(RemittanceStatus::Submitted);
 
     // Nothing left to remit.
     $this->actingAs($this->rider->user)->post('/rider/cod/remit', ['amount' => '10'])->assertSessionHasErrors('amount');
 
-    $this->actingAs($this->operator)->post("/logistics/remittances/{$remittance->id}/confirm", ['received_amount' => '375.83'])->assertSessionHasNoErrors();
+    $this->actingAs($this->operator)->post("/logistics/remittances/{$remittance->id}/confirm", ['received_amount' => '359.00'])->assertSessionHasNoErrors();
     expect($remittance->fresh()->status)->toBe(RemittanceStatus::Confirmed);
     $this->actingAs($this->rider->user)->get('/rider/cod')->assertInertia(fn (Assert $page) => $page->where('summary.inHand', '0.00')->where('remittances.data.0.status', 'confirmed'));
 });

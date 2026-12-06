@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  * Everything happens in a single transaction: stock is locked and reserved,
  * the address is snapshotted, prices and the admin fee are fixed, and the cart is cleared.
  *
- * Onetap earns from the customer-paid admin fee only: no commission is deducted from sellers.
+ * Onetap earns the admin fee, which is deducted from the seller's earning; customers pay products + rider fee only.
  */
 class CheckoutService
 {
@@ -120,12 +120,12 @@ class CheckoutService
 
                 // Shop vouchers are funded by the seller: the discount comes out of the seller's earning.
                 // Platform vouchers (no shop) are funded by Onetap: the seller is paid as if there were no voucher,
-                // and the cost is booked at completion. The admin fee is the marketplace's only cut, paid by the
-                // customer, so nothing else is deducted from the seller (no double charge).
+                // and the cost is booked at completion. The admin fee is the marketplace's only cut: it is deducted
+                // from the seller's earning and never added to what the customer pays (no double charge).
                 $platformFunded = $applied && $applied['voucher']->shop_id === null;
 
-                // Centralized pricing: products + admin fee + rider fee − voucher. Stored so history never drifts.
-                $price = $this->orderPricing->quote($subtotal, $quote['fee'], $discount, $adminFeeRate);
+                // Centralized pricing: the customer pays products + rider fee − voucher; the seller pays the admin fee.
+                $price = $this->orderPricing->quote($subtotal, $quote['fee'], $discount, $adminFeeRate, $platformFunded ? '0.00' : $discount);
                 $quotes[] = $price;
 
                 $sellerOrder = $order->sellerOrders()->create([
@@ -141,7 +141,7 @@ class CheckoutService
                     'total' => $price['total'],
                     'commission_rate' => '0.00',
                     'commission_amount' => '0.00',
-                    'seller_earning' => bcsub($subtotal, $platformFunded ? '0.00' : $discount, 2),
+                    'seller_earning' => $price['seller_earning'],
                 ]);
 
                 foreach ($shopItems as $item) {

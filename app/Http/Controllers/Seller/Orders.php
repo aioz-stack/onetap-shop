@@ -70,6 +70,7 @@ class Orders extends SellerController
                 'admin_fee' => $order->admin_fee,
                 'shipping_fee' => $order->shipping_fee,
                 'pricing' => $order->pricing(),
+                'settlement' => $order->settlement(),
                 'discount' => $order->discount,
                 'voucher' => $order->voucher?->code,
                 'total' => $order->total,

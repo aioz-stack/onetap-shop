@@ -54,7 +54,7 @@ class RefundService
                 $balanceAfter = $this->ledger->clawBack($order->shop, $order->seller_earning)->available_balance;
             }
 
-            // Reverse the admin fee revenue that was booked at completion, once, for the part being refunded.
+            // The seller's earning is clawed back net of the admin fee, so the fee booked at completion is reversed once.
             $adminFeeBooked = Transaction::query()
                 ->where('type', TransactionType::AdminFee)
                 ->where('direction', TransactionDirection::Credit)
@@ -71,7 +71,7 @@ class RefundService
             if ($adminFeeBooked && ! $adminFeeReversed && bccomp((string) $refund->admin_fee, '0', 2) > 0) {
                 $this->ledger->record(TransactionType::AdminFee, TransactionDirection::Debit, (string) $refund->admin_fee, $refund, [
                     'user_id' => $refund->user_id,
-                    'description' => "Admin fee refunded on {$order->reference}",
+                    'description' => "Admin fee reversed on {$order->reference}",
                 ]);
             }
 

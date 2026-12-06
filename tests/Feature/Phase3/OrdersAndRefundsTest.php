@@ -101,7 +101,7 @@ test('approving a refund with restock returns stock and records a refund transac
         ->and($variation->fresh()->stock)->toBe(22);
 
     $transaction = Transaction::where('type', TransactionType::Refund)->first();
-    expect($transaction->amount)->toBe('316.83')   // 300.00 products + 16.83 admin fee
+    expect($transaction->amount)->toBe('300.00')   // products only: the customer never paid the admin fee
         ->and($transaction->direction)->toBe(TransactionDirection::Debit)
         ->and($transaction->shop_id)->toBe($order->shop_id);
 });
@@ -112,8 +112,8 @@ test('a refund claws back seller earnings that were already credited', function 
     $ledger = app(LedgerService::class);
 
     DB::transaction(function () use ($ledger, $order) {
-        $ledger->creditPending($order->shop, '285.00');
-        $ledger->record(TransactionType::SaleEarning, TransactionDirection::Credit, '285.00', $order, ['shop' => $order->shop]);
+        $ledger->creditPending($order->shop, '283.17');
+        $ledger->record(TransactionType::SaleEarning, TransactionDirection::Credit, '283.17', $order, ['shop' => $order->shop]);
     });
 
     $this->actingAs($this->admin)->post("/admin/refunds/{$refund->id}/approve")->assertRedirect();

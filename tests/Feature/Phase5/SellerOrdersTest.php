@@ -36,7 +36,7 @@ test('sellers accept and pack orders, which creates a routed COD shipment', func
     expect($order->fresh()->status)->toBe(SellerOrderStatus::ReadyForPickup)
         ->and($shipment->status)->toBe(ShipmentStatus::PendingPickup)
         ->and($shipment->logistics_partner_id)->toBe($partner->id)
-        ->and($shipment->cod_amount)->toBe('375.83')
+        ->and($shipment->cod_amount)->toBe('359.00')
         ->and($shipment->delivery_fee)->toBe('59.00')
         ->and($shipment->items)->toHaveCount(1)
         ->and($shipment->pickup_address['name'])->toBe($this->shop->name)
@@ -72,7 +72,7 @@ test('sellers only see and act on their own orders', function () {
     $theirs = SellerOrder::factory()->create();
 
     $this->actingAs($this->seller)->get('/seller/orders')->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('orders.data.0.id', $mine->id)->where('counts.to_ship', 1));
-    $this->actingAs($this->seller)->get("/seller/orders/{$mine->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('order.can.accept', true)->where('order.seller_earning', '285.00'));
+    $this->actingAs($this->seller)->get("/seller/orders/{$mine->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('order.can.accept', true)->where('order.seller_earning', '283.17'));
     $this->actingAs($this->seller)->get("/seller/orders/{$theirs->id}")->assertNotFound();
     $this->actingAs($this->seller)->post("/seller/orders/{$theirs->id}/accept")->assertNotFound();
 });

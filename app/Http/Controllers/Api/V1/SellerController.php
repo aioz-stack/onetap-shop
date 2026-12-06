@@ -34,6 +34,7 @@ class SellerController extends Controller
             'shop' => $shop->only(['id', 'name', 'slug', 'vacation_mode']) + ['status' => $shop->status->value],
             'stats' => [
                 'total_sales' => Money::format($orders()->where('status', SellerOrderStatus::Completed)->sum('items_subtotal')),
+                'admin_fees' => Money::format($orders()->where('status', SellerOrderStatus::Completed)->sum('admin_fee')),
                 'orders' => $orders()->count(),
                 'pending_orders' => $orders()->whereIn('status', SellerOrderStatus::tabs()['to_ship']['statuses'])->count(),
                 'products_sold' => (int) $shop->products()->withTrashed()->sum('sold_count'),
@@ -250,6 +251,7 @@ class SellerController extends Controller
             'admin_fee' => $order->admin_fee,
             'shipping_fee' => $order->shipping_fee,
             'pricing' => $order->pricing(),
+            'settlement' => $order->settlement(),
             'discount' => $order->discount,
             'total' => $order->total,
             'commission_amount' => $order->commission_amount,

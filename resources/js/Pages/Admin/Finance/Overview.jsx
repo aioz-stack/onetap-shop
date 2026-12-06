@@ -16,7 +16,7 @@ function MonthlyChart({ monthly }) {
         chart: { type: 'bar', height: 280, fontFamily: 'Outfit, sans-serif', toolbar: { show: false }, background: 'transparent' },
         series: [
           { name: 'Commission', data: monthly.map((row) => Number(row.commission)) },
-          { name: 'Admin fees', data: monthly.map((row) => Number(row.adminFees)) },
+          { name: 'Admin fees (from sellers)', data: monthly.map((row) => Number(row.adminFees)) },
           { name: 'Seller earnings', data: monthly.map((row) => Number(row.sellerEarnings)) },
           { name: 'Logistics fees', data: monthly.map((row) => Number(row.logisticsFees)) },
         ],

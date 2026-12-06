@@ -90,6 +90,7 @@ class Orders extends Controller
                 'admin_fee' => $order->admin_fee,
                 'shipping_fee' => $order->shipping_fee,
                 'pricing' => $order->pricing(),
+                'settlement' => $order->settlement(),
                 'discount' => $order->discount,
                 'total' => $order->total,
                 'commission_rate' => $order->commission_rate,

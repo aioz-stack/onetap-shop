@@ -556,11 +556,11 @@ If you only need the server, run `npm run build` once and then `php artisan serv
 
 ## Standard pricing — done (2026-12-07)
 
-- Rule: `total = products + products × 5.61% admin fee + rider fee − voucher`, computed only in `App\Services\Ordering\OrderPricingService` and stored on each seller order (`admin_fee_rate`, `admin_fee`, `shipping_fee`, `total`) and order (`admin_fee_total`, `grand_total`).
-- Sellers pay no commission on new orders; the admin fee is Onetap's revenue (ledger `admin_fee`).
-- Refunds return the refunded products plus their admin fee; the rider fee is not refunded.
-- Rate: Admin → Settings → Finance → Customer admin fee (default 5.61).
-- Testing: 363 tests pass, including `OrderPricingTest` and an end-to-end check that the customer total, COD amount, payment and ledger agree (₱1,000 → ₱56.10 fee + ₱59 rider fee = ₱1,115.10).
+- Rule (revised the same day: the seller pays the admin fee): customer pays `products + rider fee − voucher`; seller earns `products − 5.61% admin fee − shop voucher`. Computed only in `App\Services\Ordering\OrderPricingService` and stored on each seller order (`admin_fee_rate`, `admin_fee`, `shipping_fee`, `total`, `seller_earning`).
+- No separate commission on new orders; the admin fee is Onetap's revenue (ledger `admin_fee`).
+- Refunds return the refunded products to the customer; the rider fee is not refunded; the seller's earning is clawed back and the admin fee reversed.
+- Rate: Admin → Settings → Finance → Seller admin fee (default 5.61).
+- Testing: 364 tests pass, including `OrderPricingTest` and an end-to-end check: ₱1,000 products + ₱59 rider fee = ₱1,059 paid by the customer and collected as COD; the seller earns ₱943.90 after the ₱56.10 admin fee.
 - There is no order-editing feature, so "recalculate on edit" has nothing to hook into yet; any future edit flow must call `OrderPricingService::quote()` again.
 
 ## Known issues / notes

@@ -62,11 +62,12 @@ test('confirming receipt completes the order and posts commission and pending ea
 
     $balance = $order->shop->balance()->first();
     expect($order->fresh()->status)->toBe(SellerOrderStatus::Completed)
-        ->and(Commission::where('seller_order_id', $order->id)->value('amount'))->toBe('15.00')
-        ->and(Transaction::where('type', TransactionType::Commission)->value('amount'))->toBe('15.00')
-        ->and(Transaction::where('type', TransactionType::SaleEarning)->value('amount'))->toBe('285.00')
-        ->and($balance->pending_balance)->toBe('285.00')
-        ->and($balance->total_earned)->toBe('285.00');
+        ->and(Commission::where('seller_order_id', $order->id)->value('amount'))->toBe('0.00')
+        ->and(Transaction::where('type', TransactionType::Commission)->exists())->toBeFalse()
+        ->and(Transaction::where('type', TransactionType::AdminFee)->value('amount'))->toBe('16.83')
+        ->and(Transaction::where('type', TransactionType::SaleEarning)->value('amount'))->toBe('283.17')
+        ->and($balance->pending_balance)->toBe('283.17')
+        ->and($balance->total_earned)->toBe('283.17');
 
     $this->actingAs(ownerOf($order))->post("/account/orders/{$order->id}/confirm")->assertSessionHasErrors('status');
     expect(Commission::count())->toBe(1);
@@ -83,7 +84,7 @@ test('earnings move to available after the hold period', function () {
     $this->artisan('onetap:release-earnings')->expectsOutput('Released earnings for 0 order(s).');
 
     $balance = $order->shop->balance()->first();
-    expect($balance->pending_balance)->toBe('0.00')->and($balance->available_balance)->toBe('285.00')->and($order->fresh()->earnings_released_at)->not->toBeNull();
+    expect($balance->pending_balance)->toBe('0.00')->and($balance->available_balance)->toBe('283.17')->and($order->fresh()->earnings_released_at)->not->toBeNull();
 });
 
 test('customers can request a return once, and it reaches the admin queue', function () {
@@ -97,7 +98,7 @@ test('customers can request a return once, and it reaches the admin queue', func
     expect($order->fresh()->status)->toBe(SellerOrderStatus::ReturnRequested)
         ->and($order->refunds()->first()->items_amount)->toBe('300.00')
         ->and($order->refunds()->first()->admin_fee)->toBe('16.83')
-        ->and($order->refunds()->first()->amount)->toBe('316.83')
+        ->and($order->refunds()->first()->amount)->toBe('300.00')
         ->and($order->refunds()->first()->status)->toBe(RefundStatus::Requested);
 
     $this->actingAs($customer)->get('/account/refunds')->assertInertia(fn (Assert $page) => $page->has('refunds.data', 1));

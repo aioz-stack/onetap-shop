@@ -75,7 +75,7 @@ test('the seller page reports performance', function () {
             ->where('performance.orders', 2)
             ->where('performance.completedOrders', 1)
             ->where('performance.cancellationRate', 50)
-            ->where('performance.gmv', '375.83'));
+            ->where('performance.gmv', '359.00'));
 });
 
 test('products under review can be approved and published', function () {

@@ -50,13 +50,13 @@ class Order extends Model
     }
 
     /**
-     * The stored price breakdown of the whole order (all shops) from the centralized pricing rule.
+     * What the customer pays for the whole order (all shops). Never includes the sellers' admin fees.
      *
-     * @return array{items_subtotal: string, admin_fee_rate: string|null, admin_fee: string, rider_fee: string, discount: string, total: string}
+     * @return array{items_subtotal: string, rider_fee: string, discount: string, total: string}
      */
     public function pricing(): array
     {
-        return app(\App\Services\Ordering\OrderPricingService::class)->orderBreakdown($this);
+        return app(\App\Services\Ordering\OrderPricingService::class)->customerOrderBreakdown($this);
     }
 
     /**

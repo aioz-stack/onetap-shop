@@ -22,7 +22,7 @@ class CustomerOrderService
      */
     public const CANCELLABLE = [SellerOrderStatus::Unpaid, SellerOrderStatus::Pending];
 
-    public function __construct(private OrderStatusService $orderStatus, private EarningsService $earnings, private OrderPricingService $pricing) {}
+    public function __construct(private OrderStatusService $orderStatus, private EarningsService $earnings) {}
 
     public function cancel(SellerOrder $order, User $customer, string $reason): SellerOrder
     {
@@ -79,9 +79,10 @@ class CustomerOrderService
             throw ValidationException::withMessages(['amount' => 'The refund cannot exceed the items total of ₱'.$order->items_subtotal.'.']);
         }
 
-        // The customer gets back the products refunded plus the admin fee charged on them. The rider fee is not refunded.
+        // The customer gets back the products refunded (they never paid the admin fee; the rider fee is not refunded).
+        // A refund claws back the seller's whole earning, which was net of the admin fee, so the whole fee is reversed.
         $itemsAmount = number_format((float) $amount, 2, '.', '');
-        $adminFee = $this->pricing->refundableAdminFee($order, $itemsAmount);
+        $adminFee = number_format((float) $order->admin_fee, 2, '.', '');
 
         return DB::transaction(function () use ($order, $customer, $data, $itemsAmount, $adminFee) {
             $this->orderStatus->transition($order, SellerOrderStatus::ReturnRequested, $customer, $data['reason']);
@@ -92,7 +93,7 @@ class CustomerOrderService
                 'details' => $data['details'] ?? null,
                 'items_amount' => $itemsAmount,
                 'admin_fee' => $adminFee,
-                'amount' => bcadd($itemsAmount, $adminFee, 2),
+                'amount' => $itemsAmount,
                 'status' => RefundStatus::Requested,
             ]);
             app(Notifier::class)->refundRequested($refund->setRelation('sellerOrder', $order));

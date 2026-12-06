@@ -99,7 +99,6 @@ class CartService
         $groups = [];
         $totals = ['quantity' => 0, 'selected' => 0];
         $quotes = [];
-        $adminFeeRate = $this->orderPricing->adminFeeRate();
 
         foreach ($items->groupBy(fn (CartItem $item) => $item->variation->product->shop_id) as $shopItems) {
             $shop = $shopItems->first()->variation->product->shop;
@@ -150,8 +149,9 @@ class CartService
                 }
             }
 
-            // Same centralized rule checkout stores: products + admin fee + rider fee − voucher.
-            $pricing = $this->orderPricing->quote($subtotal, $quote['fee'] ?? '0.00', $voucher['discount'] ?? '0.00', $adminFeeRate);
+            // Same centralized rule checkout stores. The customer sees products + rider fee − voucher only.
+            $pricing = $this->orderPricing->quote($subtotal, $quote['fee'] ?? '0.00', $voucher['discount'] ?? '0.00');
+            $customerPricing = array_intersect_key($pricing, array_flip(['items_subtotal', 'rider_fee', 'discount', 'total']));
 
             if ($hasSelection) {
                 $quotes[] = $pricing;
@@ -165,8 +165,7 @@ class CartService
                 'voucher' => $voucher,
                 'voucher_code' => $code ?: null,
                 'voucher_error' => $voucherError,
-                'admin_fee' => $pricing['admin_fee'],
-                'pricing' => $pricing,
+                'pricing' => $customerPricing,
                 'total' => $pricing['total'],
             ];
         }
@@ -177,12 +176,10 @@ class CartService
             'groups' => $groups,
             'summary' => [
                 'items_subtotal' => $sum['items_subtotal'],
-                'admin_fee_rate' => $adminFeeRate,
-                'admin_fee_total' => $sum['admin_fee'],
                 'shipping_total' => $sum['rider_fee'],
                 'discount_total' => $sum['discount'],
                 'grand_total' => $sum['total'],
-                'pricing' => ['admin_fee_rate' => $adminFeeRate] + $sum,
+                'pricing' => array_intersect_key($sum, array_flip(['items_subtotal', 'rider_fee', 'discount', 'total'])),
                 'selected_lines' => $totals['selected'],
                 'selected_quantity' => $totals['quantity'],
                 'address_id' => $address?->id,

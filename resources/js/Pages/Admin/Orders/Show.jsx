@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
 import { formatAddress } from '../../../Components/store/AddressForm';
-import PriceBreakdown from '../../../Components/store/PriceBreakdown';
+import PriceBreakdown, { SellerEarningBreakdown } from '../../../Components/store/PriceBreakdown';
 import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
@@ -46,13 +46,14 @@ export default function Show({ order }) {
               { key: 'line_total', label: 'Total', className: 'text-right', headerClassName: 'text-right', render: (row) => formatMoney(row.line_total) },
             ]}
           />
-          <div className="space-y-2 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
-            <PriceBreakdown pricing={order.pricing} totalLabel="Order total" />
-            <div className="flex justify-between text-xs text-gray-500">
-              <span>Commission{Number(order.commission_amount) > 0 ? ` (${order.commission_rate}%)` : ''} · seller earns</span>
-              <span>
-                {formatMoney(order.commission_amount)} · {formatMoney(order.seller_earning)}
-              </span>
+          <div className="grid gap-5 border-t border-gray-100 px-5 py-4 text-sm sm:grid-cols-2 dark:border-gray-800">
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Customer pays</p>
+              <PriceBreakdown pricing={order.pricing} totalLabel="Order total" />
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Seller settlement</p>
+              <SellerEarningBreakdown settlement={order.settlement} />
             </div>
           </div>
         </Card>

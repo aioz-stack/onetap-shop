@@ -90,10 +90,12 @@ test('finance figures come from completed orders', function () {
 
     $this->actingAs($this->admin)->get('/admin/finance')
         ->assertInertia(fn (Assert $page) => $page
-            ->where('allTime.gmv', '751.66')
-            ->where('allTime.commission', '30.00')
-            ->where('allTime.sellerEarnings', '570.00')
-            ->where('thisMonth.commission', '30.00')
+            ->where('allTime.gmv', '718.00')
+            ->where('allTime.commission', '0.00')
+            ->where('allTime.adminFees', '33.66')
+            ->where('allTime.netRevenue', '33.66')
+            ->where('allTime.sellerEarnings', '566.34')   // 2 × (300.00 − 16.83 admin fee)
+            ->where('thisMonth.adminFees', '33.66')
             ->has('monthly', 6));
 });
 
