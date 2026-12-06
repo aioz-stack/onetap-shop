@@ -4,6 +4,7 @@ namespace App\Services\Finance;
 
 use App\Enums\SellerOrderStatus;
 use App\Enums\ShipmentStatus;
+use App\Enums\TransactionDirection;
 use App\Enums\TransactionType;
 use App\Enums\WithdrawalStatus;
 use App\Models\SellerOrder;
@@ -37,12 +38,25 @@ class FinanceReportService
             ->when($from, fn ($query) => $query->where('created_at', '>=', $from))
             ->when($to, fn ($query) => $query->where('created_at', '<=', $to)), 'amount');
         $commission = $this->sum((clone $completed), 'commission_amount');
+        $adminFeeLedger = Transaction::query()
+            ->where('type', TransactionType::AdminFee)
+            ->when($from, fn ($query) => $query->where('created_at', '>=', $from))
+            ->when($to, fn ($query) => $query->where('created_at', '<=', $to));
+        // Net of refunds: booked on completion, reversed when a refund returns it to the customer.
+        $adminFees = bcsub(
+            $this->sum((clone $adminFeeLedger)->where('direction', TransactionDirection::Credit), 'amount'),
+            $this->sum((clone $adminFeeLedger)->where('direction', TransactionDirection::Debit), 'amount'),
+            2,
+        );
 
         return [
             'gmv' => $this->sum((clone $completed), 'total'),
+            'productSales' => $this->sum((clone $completed), 'items_subtotal'),
             'commission' => $commission,
+            'adminFees' => $adminFees,
+            'riderFees' => $this->sum((clone $completed), 'shipping_fee'),
             'platformVouchers' => $platformVouchers,
-            'netRevenue' => bcsub($commission, $platformVouchers, 2),
+            'netRevenue' => bcsub(bcadd($commission, $adminFees, 2), $platformVouchers, 2),
             'sellerEarnings' => $this->sum((clone $completed), 'seller_earning'),
             'logisticsFees' => $this->sum(Shipment::query()
                 ->where('status', ShipmentStatus::Delivered)

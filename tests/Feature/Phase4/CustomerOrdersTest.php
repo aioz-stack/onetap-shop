@@ -95,7 +95,9 @@ test('customers can request a return once, and it reaches the admin queue', func
     $this->actingAs($customer)->post("/account/orders/{$order->id}/refund", ['reason' => 'Again'])->assertSessionHasErrors('status');
 
     expect($order->fresh()->status)->toBe(SellerOrderStatus::ReturnRequested)
-        ->and($order->refunds()->first()->amount)->toBe('300.00')
+        ->and($order->refunds()->first()->items_amount)->toBe('300.00')
+        ->and($order->refunds()->first()->admin_fee)->toBe('16.83')
+        ->and($order->refunds()->first()->amount)->toBe('316.83')
         ->and($order->refunds()->first()->status)->toBe(RefundStatus::Requested);
 
     $this->actingAs($customer)->get('/account/refunds')->assertInertia(fn (Assert $page) => $page->has('refunds.data', 1));

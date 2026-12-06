@@ -91,10 +91,14 @@ test('the full marketplace workflow keeps orders, stock, cash and money in step'
     $shipment = $order->shipment;
 
     expect($order->items_subtotal)->toBe('1000.00')
+        ->and($order->admin_fee)->toBe('56.10')   // 5.61% of 1000.00
         ->and($order->shipping_fee)->toBe('59.00')
-        ->and($order->total)->toBe('1059.00')
-        ->and($order->commission_amount)->toBe('50.00')
-        ->and($order->seller_earning)->toBe('950.00')
+        ->and($order->total)->toBe('1115.10')     // 1000.00 + 56.10 + 59.00
+        ->and($shipment->cod_amount)->toBe('1115.10')
+        ->and($order->order->grand_total)->toBe('1115.10')
+        ->and($order->order->payments()->sole()->amount)->toBe('1115.10')
+        ->and($order->commission_amount)->toBe('0.00')    // no seller commission
+        ->and($order->seller_earning)->toBe('1000.00')
         ->and($order->status)->toBe(SellerOrderStatus::Delivered)
         ->and($shipment->status)->toBe(ShipmentStatus::Delivered)
         ->and($shipment->proof)->not->toBeNull()
@@ -111,15 +115,15 @@ test('the full marketplace workflow keeps orders, stock, cash and money in step'
     $this->actingAs($this->admin)->get("/admin/orders/{$order->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('order.status', 'delivered')->where('order.shipment.status', 'delivered'));
     $this->actingAs($this->operator)->get("/logistics/shipments/{$shipment->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('shipment.status', 'delivered'));
 
-    // 8. Customer confirms: order completes, commission and the seller's pending earning are booked.
+    // 8. Customer confirms: order completes, the admin fee and the seller's pending earning are booked.
     $this->actingAs($this->customer)->post("/account/orders/{$order->id}/confirm")->assertSessionHasNoErrors();
     expect($order->fresh()->status)->toBe(SellerOrderStatus::Completed)
-        ->and($this->shop->balance->fresh()->pending_balance)->toBe('950.00');
+        ->and($this->shop->balance->fresh()->pending_balance)->toBe('1000.00');
 
     // 9. Rider remits the cash; the partner counts and confirms it.
-    $this->actingAs($this->rider->user)->post('/rider/cod/remit', ['amount' => '1059.00'])->assertSessionHasNoErrors();
+    $this->actingAs($this->rider->user)->post('/rider/cod/remit', ['amount' => '1115.10'])->assertSessionHasNoErrors();
     $remittance = RiderRemittance::query()->sole();
-    $this->actingAs($this->operator)->post("/logistics/remittances/{$remittance->id}/confirm", ['received_amount' => '1059.00'])->assertSessionHasNoErrors();
+    $this->actingAs($this->operator)->post("/logistics/remittances/{$remittance->id}/confirm", ['received_amount' => '1115.10'])->assertSessionHasNoErrors();
     expect($remittance->fresh()->status)->toBe(RemittanceStatus::Confirmed)
         ->and($shipment->collection->fresh()->status)->toBe(CollectionStatus::Remitted);
 
@@ -127,7 +131,7 @@ test('the full marketplace workflow keeps orders, stock, cash and money in step'
     $this->travel(4)->days();
     $this->artisan('onetap:release-earnings')->assertSuccessful();
     $balance = $this->shop->balance->fresh();
-    expect($balance->pending_balance)->toBe('0.00')->and($balance->available_balance)->toBe('950.00');
+    expect($balance->pending_balance)->toBe('0.00')->and($balance->available_balance)->toBe('1000.00');
 
     // 11. Seller withdraws (password-confirmed finance pages); admin approves and pays.
     $confirmed = fn () => $this->actingAs($this->seller)->withSession(['auth.password_confirmed_at' => now()->unix()]);
@@ -135,31 +139,32 @@ test('the full marketplace workflow keeps orders, stock, cash and money in step'
     $account = BankAccount::query()->sole();
     expect($account->account_last4)->toBe('7890');
 
-    // Below the ₱500 minimum is refused; ₱500 goes through and ₱450 stays available.
+    // Below the ₱500 minimum is refused; ₱500 goes through and ₱500 stays available.
     $confirmed()->post('/seller/finance/withdrawals', ['amount' => '400.00', 'bank_account_id' => $account->id])->assertSessionHasErrors();
     $confirmed()->post('/seller/finance/withdrawals', ['amount' => '500.00', 'bank_account_id' => $account->id])->assertSessionHasNoErrors();
     $withdrawal = Withdrawal::query()->sole();
     $this->actingAs($this->admin)->post("/admin/finance/withdrawals/{$withdrawal->id}/approve")->assertSessionHasNoErrors();
     $this->actingAs($this->admin)->post("/admin/finance/withdrawals/{$withdrawal->id}/pay", ['reference' => 'BDO-20261116-01'])->assertSessionHasNoErrors();
     expect($withdrawal->fresh()->status)->toBe(WithdrawalStatus::Paid)
-        ->and($this->shop->balance->fresh()->available_balance)->toBe('450.00');
+        ->and($this->shop->balance->fresh()->available_balance)->toBe('500.00');
 
     // Ledger: every peso is accounted for.
     $sum = fn (TransactionType $type) => number_format((float) Transaction::query()->where('type', $type)->sum('amount'), 2, '.', '');
-    expect($sum(TransactionType::SaleEarning))->toBe('950.00')
-        ->and($sum(TransactionType::Commission))->toBe('50.00')
-        ->and($sum(TransactionType::Remittance))->toBe('1059.00')
+    expect($sum(TransactionType::SaleEarning))->toBe('1000.00')
+        ->and($sum(TransactionType::Commission))->toBe('0.00')
+        ->and($sum(TransactionType::AdminFee))->toBe('56.10')
+        ->and($sum(TransactionType::Remittance))->toBe('1115.10')
         ->and($sum(TransactionType::Withdrawal))->toBe('500.00');
 
     // Dashboards read the same records.
-    $this->actingAs($this->admin)->get('/admin/finance')->assertOk()->assertInertia(fn (Assert $page) => $page->where('allTime.commission', '50.00')->where('allTime.paidOut', '500.00'));
+    $this->actingAs($this->admin)->get('/admin/finance')->assertOk()->assertInertia(fn (Assert $page) => $page->where('allTime.commission', '0.00')->where('allTime.adminFees', '56.10')->where('allTime.netRevenue', '56.10')->where('allTime.paidOut', '500.00'));
     $this->actingAs($this->rider->user)->get('/rider/cod')->assertOk()->assertInertia(fn (Assert $page) => $page->where('summary.inHand', '0.00'));
 });
 
 test('a refund after completion claws back the earning and restocks', function () {
     $order = orderAndDeliver($this, 1);
     $this->actingAs($this->customer)->post("/account/orders/{$order->id}/confirm")->assertSessionHasNoErrors();
-    expect($this->shop->balance->fresh()->pending_balance)->toBe('237.50');
+    expect($this->shop->balance->fresh()->pending_balance)->toBe('250.00');
 
     $this->actingAs($this->customer)->post("/account/orders/{$order->id}/refund", ['reason' => 'Crushed in transit', 'details' => 'Box was flattened'])->assertSessionHasNoErrors();
     $refund = Refund::query()->sole();
@@ -172,7 +177,13 @@ test('a refund after completion claws back the earning and restocks', function (
     expect($order->fresh()->status)->toBe(SellerOrderStatus::Refunded)
         ->and($this->variation->fresh()->stock)->toBe(10)
         ->and($this->shop->balance->fresh()->pending_balance)->toBe('0.00')
-        ->and(Transaction::query()->where('type', TransactionType::Refund)->sole()->amount)->toBe('250.00');
+        ->and(Transaction::query()->where('type', TransactionType::Refund)->sole()->amount)->toBe('264.03');   // 250.00 + 14.03 admin fee
+
+    // The admin fee booked at completion is reversed once, so revenue nets to zero for this order.
+    $adminFee = Transaction::query()->where('type', TransactionType::AdminFee);
+    expect((clone $adminFee)->where('direction', 'credit')->sole()->amount)->toBe('14.03')
+        ->and((clone $adminFee)->where('direction', 'debit')->sole()->amount)->toBe('14.03')
+        ->and(app(\App\Services\Finance\FinanceReportService::class)->summary()['adminFees'])->toBe('0.00');
 
     $this->actingAs($this->customer)->get('/account/refunds')->assertOk()->assertInertia(fn (Assert $page) => $page->where('refunds.data.0.status', 'refunded'));
 });

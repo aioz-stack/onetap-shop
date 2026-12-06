@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import AddressForm, { AddressText } from '../../Components/store/AddressForm';
+import PriceBreakdown from '../../Components/store/PriceBreakdown';
 import { ProductImage } from '../../Components/store/ProductCard';
 import { Badge, Button, Card, Textarea, TextInput } from '../../Components/ui';
 import CustomerLayout from '../../Layouts/CustomerLayout';
@@ -124,14 +125,8 @@ export default function Checkout({ groups, summary, addresses, paymentMethods, c
                     <span>−{formatMoney(group.voucher.discount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                  <span>Standard delivery {group.shipping && !group.shipping.covered && <span className="text-xs">(estimated)</span>}</span>
-                  <span>{group.shipping?.free ? 'Free' : formatMoney(group.shipping?.fee ?? 0)}</span>
-                </div>
-                <div className="flex justify-between font-medium text-gray-800 dark:text-white/90">
-                  <span>Shop total</span>
-                  <span>{formatMoney(group.total)}</span>
-                </div>
+                {group.shipping && !group.shipping.covered && <p className="text-xs text-gray-500">Rider fee is estimated: this area has no partner coverage yet.</p>}
+                <PriceBreakdown pricing={group.pricing} freeDelivery={group.shipping?.free} totalLabel="Shop total" />
               </div>
             </Card>
           ))}
@@ -159,26 +154,12 @@ export default function Checkout({ groups, summary, addresses, paymentMethods, c
           </Card>
 
           <Card title="Summary" className="lg:sticky lg:top-36">
-            <dl className="space-y-2 text-sm">
-              <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                <dt>Items ({summary.selected_quantity})</dt>
-                <dd>{formatMoney(summary.items_subtotal)}</dd>
-              </div>
-              <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                <dt>Delivery ({groups.length} shop{groups.length > 1 ? 's' : ''})</dt>
-                <dd>{formatMoney(summary.shipping_total)}</dd>
-              </div>
-              {Number(summary.discount_total) > 0 && (
-                <div className="flex justify-between text-success-600">
-                  <dt>Vouchers</dt>
-                  <dd>−{formatMoney(summary.discount_total)}</dd>
-                </div>
-              )}
-              <div className="flex justify-between border-t border-gray-100 pt-3 text-base font-semibold text-gray-800 dark:border-gray-800 dark:text-white/90">
-                <dt>Total to pay on delivery</dt>
-                <dd>{formatMoney(summary.grand_total)}</dd>
-              </div>
-            </dl>
+            <PriceBreakdown
+              pricing={summary.pricing}
+              itemsLabel={`Product subtotal (${summary.selected_quantity} item${summary.selected_quantity === 1 ? '' : 's'})`}
+              riderFeeLabel={`Rider fee (${groups.length} shop${groups.length > 1 ? 's' : ''})`}
+              totalLabel="Total to pay on delivery"
+            />
             {groups.length > 1 && <p className="mt-3 text-xs text-gray-500">Each shop ships separately, so you may receive {groups.length} parcels.</p>}
             {overCodLimit && <p className="mt-3 text-xs text-error-500">Cash on Delivery is limited to {formatMoney(codLimit)} per order.</p>}
             {error && <p className="mt-3 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-700 dark:bg-error-500/10 dark:text-error-500">{error}</p>}

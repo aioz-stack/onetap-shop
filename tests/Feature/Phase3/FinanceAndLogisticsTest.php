@@ -90,7 +90,7 @@ test('finance figures come from completed orders', function () {
 
     $this->actingAs($this->admin)->get('/admin/finance')
         ->assertInertia(fn (Assert $page) => $page
-            ->where('allTime.gmv', '718.00')
+            ->where('allTime.gmv', '751.66')
             ->where('allTime.commission', '30.00')
             ->where('allTime.sellerEarnings', '570.00')
             ->where('thisMonth.commission', '30.00')

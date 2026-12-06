@@ -20,7 +20,7 @@ test('settings pages show the stored values', function () {
     $this->actingAs($this->admin)->get('/admin/settings/finance')
         ->assertInertia(fn (Assert $page) => $page
             ->where('group', 'finance')
-            ->where('values.commission_rate', '5.00')
+            ->where('values.admin_fee_rate', '5.61')
             ->has('groups', 9));
 
     $this->actingAs($this->admin)->get('/admin/settings/nope')->assertNotFound();

@@ -77,7 +77,9 @@ test('the cart groups items by shop and quotes delivery from partner coverage', 
         ->where('groups.0.shipping.covered', true)
         ->where('summary.items_subtotal', '450.00')
         ->where('summary.shipping_total', '90.00')
-        ->where('summary.grand_total', '540.00')
+        ->where('summary.admin_fee_rate', '5.61')
+        ->where('summary.admin_fee_total', '25.25')   // per shop: 16.83 + 8.42 (300 and 150 × 5.61%)
+        ->where('summary.grand_total', '565.25')
         ->where('counts.cart', 3));
 });
 
@@ -112,17 +114,20 @@ test('checkout splits the order per shop, reserves stock, fixes commission and c
     expect($order->sellerOrders)->toHaveCount(2)
         ->and($order->items_subtotal)->toBe('750.00')
         ->and($order->shipping_total)->toBe('118.00')
-        ->and($order->grand_total)->toBe('868.00')
+        ->and($order->admin_fee_total)->toBe('42.08')   // 16.83 + 25.25, rounded per shop
+        ->and($order->grand_total)->toBe('910.08')
         ->and($order->notes)->toBe('Gate 2')
         ->and($order->address->street)->toBe('12 Mabini')
-        ->and($order->payments->first()->amount)->toBe('868.00');
+        ->and($order->payments->first()->amount)->toBe('910.08');
 
     $sellerOrder = $order->sellerOrders->firstWhere('shop_id', $b->shop_id);
     expect($sellerOrder->status)->toBe(SellerOrderStatus::Pending)
         ->and($sellerOrder->items_subtotal)->toBe('450.00')
-        ->and($sellerOrder->commission_rate)->toBe('5.00')
-        ->and($sellerOrder->commission_amount)->toBe('22.50')
-        ->and($sellerOrder->seller_earning)->toBe('427.50')
+        ->and($sellerOrder->admin_fee_rate)->toBe('5.61')
+        ->and($sellerOrder->admin_fee)->toBe('25.25')     // 450 × 5.61% = 25.245, rounded half-up
+        ->and($sellerOrder->commission_rate)->toBe('0.00')      // sellers pay no commission: the admin fee is the marketplace fee
+        ->and($sellerOrder->commission_amount)->toBe('0.00')
+        ->and($sellerOrder->seller_earning)->toBe('450.00')
         ->and(variationOf($b)->reserved)->toBe(3)
         ->and($sellerOrder->statusHistories()->count())->toBe(1);
 
@@ -184,7 +189,7 @@ test('a mobile client can shop and check out through the api', function () {
 
     $this->withToken($token)->postJson('/api/v1/orders', ['address_id' => $this->address->id, 'payment_method' => 'cod'])
         ->assertCreated()
-        ->assertJsonPath('data.grand_total', '359.00')
+        ->assertJsonPath('data.grand_total', '375.83')
         ->assertJsonPath('data.seller_orders.0.status', 'pending');
 
     $orderId = SellerOrder::first()->id;

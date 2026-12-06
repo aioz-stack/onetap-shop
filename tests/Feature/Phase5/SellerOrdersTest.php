@@ -36,7 +36,7 @@ test('sellers accept and pack orders, which creates a routed COD shipment', func
     expect($order->fresh()->status)->toBe(SellerOrderStatus::ReadyForPickup)
         ->and($shipment->status)->toBe(ShipmentStatus::PendingPickup)
         ->and($shipment->logistics_partner_id)->toBe($partner->id)
-        ->and($shipment->cod_amount)->toBe('359.00')
+        ->and($shipment->cod_amount)->toBe('375.83')
         ->and($shipment->delivery_fee)->toBe('59.00')
         ->and($shipment->items)->toHaveCount(1)
         ->and($shipment->pickup_address['name'])->toBe($this->shop->name)

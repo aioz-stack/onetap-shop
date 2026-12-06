@@ -54,13 +54,14 @@ class Shipments extends LogisticsController
     public function show(Request $request, Shipment $shipment): Response
     {
         $this->authorizeShipment($request, $shipment);
-        $shipment->load(['sellerOrder:id,reference,shop_id,total', 'sellerOrder.shop:id,name', 'items.orderItem:id,product_name,variation_label', 'statusHistories.user:id,name', 'assignments.rider.user:id,name,phone', 'proof', 'collection']);
+        $shipment->load(['sellerOrder', 'sellerOrder.shop:id,name', 'items.orderItem:id,product_name,variation_label', 'statusHistories.user:id,name', 'assignments.rider.user:id,name,phone', 'proof', 'collection']);
 
         return Inertia::render('Logistics/Shipments/Show', [
             'shipment' => $this->row($shipment) + [
                 'pickup_address' => $shipment->pickup_address,
                 'dropoff_address' => $shipment->dropoff_address,
                 'shop' => $shipment->sellerOrder?->shop?->name,
+                'pricing' => $shipment->sellerOrder?->pricing(),
                 'items' => $shipment->items->map(fn ($item) => ['name' => $item->orderItem?->product_name, 'variation' => $item->orderItem?->variation_label, 'quantity' => $item->quantity]),
                 'history' => $shipment->statusHistories->sortByDesc('id')->values()->map(fn ($history) => [
                     'id' => $history->id,

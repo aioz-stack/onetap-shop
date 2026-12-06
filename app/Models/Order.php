@@ -24,6 +24,7 @@ class Order extends Model
         'payment_method',
         'payment_status',
         'items_subtotal',
+        'admin_fee_total',
         'shipping_total',
         'discount_total',
         'grand_total',
@@ -40,11 +41,22 @@ class Order extends Model
             'payment_method' => PaymentMethod::class,
             'payment_status' => PaymentStatus::class,
             'items_subtotal' => 'decimal:2',
+            'admin_fee_total' => 'decimal:2',
             'shipping_total' => 'decimal:2',
             'discount_total' => 'decimal:2',
             'grand_total' => 'decimal:2',
             'placed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The stored price breakdown of the whole order (all shops) from the centralized pricing rule.
+     *
+     * @return array{items_subtotal: string, admin_fee_rate: string|null, admin_fee: string, rider_fee: string, discount: string, total: string}
+     */
+    public function pricing(): array
+    {
+        return app(\App\Services\Ordering\OrderPricingService::class)->orderBreakdown($this);
     }
 
     /**

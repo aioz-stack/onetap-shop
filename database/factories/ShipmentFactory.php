@@ -24,7 +24,7 @@ class ShipmentFactory extends Factory
             'status' => ShipmentStatus::PendingPickup,
             'pickup_address' => ['city' => 'Quezon City', 'barangay' => 'Bagong Pag-asa', 'street' => '45 Rizal Ave.'],
             'dropoff_address' => ['city' => 'Quezon City', 'barangay' => 'Bagong Pag-asa', 'street' => '12 Mabini St.'],
-            'cod_amount' => '359.00',
+            'cod_amount' => '375.83', // 300.00 + 16.83 admin fee + 59.00 rider fee
             'delivery_fee' => '59.00',
         ];
     }

@@ -137,13 +137,13 @@ erDiagram
 | --- | --- |
 | shopping_carts | user_id FK uniq |
 | cart_items | shopping_cart_id FK cascade, product_variation_id FK, quantity, is_selected; uniq(cart, variation) |
-| orders | order_number uniq, user_id FK, payment_method, payment_status, items_subtotal, shipping_total, discount_total, grand_total, voucher_id FK null, notes, placed_at |
+| orders | order_number uniq, user_id FK, payment_method, payment_status, items_subtotal, admin_fee_total, shipping_total, discount_total, grand_total, voucher_id FK null, notes, placed_at |
 | order_addresses | order_id FK uniq, snapshot of recipient/phone/region/province/city/barangay/street/postal/lat/lng |
-| seller_orders | order_id FK, shop_id FK, reference uniq, status, items_subtotal, shipping_fee, discount, total, commission_rate, commission_amount, seller_earning, cancelled_reason, cancelled_by, paid_at, shipped_at, delivered_at, completed_at, cancelled_at; idx(shop_id, status) |
+| seller_orders | order_id FK, shop_id FK, reference uniq, status, items_subtotal, admin_fee_rate, admin_fee, shipping_fee (the rider fee), discount, total (= items_subtotal + admin_fee + shipping_fee − discount), commission_rate (0 since 2026-12-07), commission_amount, seller_earning, cancelled_reason, cancelled_by, paid_at, shipped_at, delivered_at, completed_at, cancelled_at; idx(shop_id, status) |
 | order_items | seller_order_id FK, product_id FK, product_variation_id FK, product_name, variation_label, unit_price, quantity, line_total |
 | order_status_histories | seller_order_id FK, from_status, to_status, note, user_id FK null |
 | payments | order_id FK, method [cod/gcash/maya/card], provider, provider_ref, amount, status [pending/paid/failed/refunded], paid_at |
-| refunds | seller_order_id FK, user_id FK, reason, details, evidence json, amount, status [requested/approved/rejected/refunded], resolved_by FK, resolved_at |
+| refunds | seller_order_id FK, user_id FK, reason, details, evidence json, items_amount, admin_fee, amount (= items_amount + admin_fee), status [requested/approved/rejected/refunded], resolved_by FK, resolved_at |
 
 ### Logistics
 | Table | Key columns |
@@ -161,7 +161,7 @@ erDiagram
 | Table | Key columns |
 | --- | --- |
 | commissions | seller_order_id FK uniq, rate, base_amount, amount |
-| transactions | user_id FK null, shop_id FK null, logistics_partner_id FK null, type [sale_earning/commission/delivery_fee/withdrawal/refund/adjustment/cod_collection/remittance/platform_voucher], direction [credit/debit], amount, balance_after, reference_type, reference_id, description — append-only ledger |
+| transactions | user_id FK null, shop_id FK null, logistics_partner_id FK null, type [sale_earning/commission/delivery_fee/withdrawal/refund/adjustment/cod_collection/remittance/platform_voucher/admin_fee], direction [credit/debit], amount, balance_after, reference_type, reference_id, description — append-only ledger |
 | seller_balances | shop_id FK uniq, pending_balance, available_balance, total_earned, total_withdrawn |
 | bank_accounts | shop_id FK, bank_name, account_name, account_number (encrypted cast), is_default |
 | withdrawals | shop_id FK, bank_account_id FK, amount, fee, status [pending/approved/paid/rejected], processed_by FK, processed_at, reference |

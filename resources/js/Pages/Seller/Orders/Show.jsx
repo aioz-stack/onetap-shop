@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
+import PriceBreakdown from '../../../Components/store/PriceBreakdown';
 import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
 import SellerLayout from '../../../Layouts/SellerLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
@@ -36,14 +37,14 @@ export default function Show({ order }) {
               { key: 'line_total', label: 'Total', className: 'text-right', headerClassName: 'text-right', render: (row) => formatMoney(row.line_total) },
             ]}
           />
-          <dl className="space-y-1.5 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
-            <div className="flex justify-between text-gray-600 dark:text-gray-400"><dt>Items</dt><dd>{formatMoney(order.items_subtotal)}</dd></div>
-            {Number(order.discount) > 0 && <div className="flex justify-between text-success-600"><dt>Voucher {order.voucher}</dt><dd>−{formatMoney(order.discount)}</dd></div>}
-            <div className="flex justify-between text-gray-600 dark:text-gray-400"><dt>Delivery (paid to logistics)</dt><dd>{formatMoney(order.shipping_fee)}</dd></div>
-            <div className="flex justify-between font-semibold text-gray-800 dark:text-white/90"><dt>Customer pays</dt><dd>{formatMoney(order.total)}</dd></div>
-            <div className="flex justify-between text-gray-600 dark:text-gray-400"><dt>Onetap commission ({order.commission_rate}%)</dt><dd>−{formatMoney(order.commission_amount)}</dd></div>
-            <div className="flex justify-between font-semibold text-brand-700 dark:text-brand-400"><dt>You earn</dt><dd>{formatMoney(order.seller_earning)}</dd></div>
-          </dl>
+          <div className="space-y-2 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
+            <PriceBreakdown pricing={order.pricing} riderFeeLabel="Rider fee (paid to logistics)" totalLabel="Customer pays" />
+            {Number(order.commission_amount) > 0 && (
+              <div className="flex justify-between text-gray-600 dark:text-gray-400"><span>Onetap commission ({order.commission_rate}%, older order)</span><span>−{formatMoney(order.commission_amount)}</span></div>
+            )}
+            <div className="flex justify-between font-semibold text-brand-700 dark:text-brand-400"><span>You earn</span><span>{formatMoney(order.seller_earning)}</span></div>
+            <p className="text-xs text-gray-500">The admin fee is paid by the customer to Onetap. Nothing is deducted from your earning except vouchers your shop funds.</p>
+          </div>
         </Card>
 
         <div className="space-y-6">

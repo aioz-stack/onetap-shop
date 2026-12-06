@@ -20,6 +20,8 @@ class Refund extends Model
         'reason',
         'details',
         'evidence',
+        'items_amount',
+        'admin_fee',
         'amount',
         'status',
         'resolved_by',
@@ -33,6 +35,8 @@ class Refund extends Model
     {
         return [
             'evidence' => 'array',
+            'items_amount' => 'decimal:2',
+            'admin_fee' => 'decimal:2',
             'amount' => 'decimal:2',
             'status' => RefundStatus::class,
             'resolved_at' => 'datetime',

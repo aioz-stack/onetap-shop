@@ -52,7 +52,7 @@ export default function Dashboard({ shop, stats, chart, toShip, lowStock }) {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total sales" value={formatMoney(stats.totalSales)} icon={icon('chart')} tone="brand" hint="Completed orders, before commission" />
+        <StatCard label="Total sales" value={formatMoney(stats.totalSales)} icon={icon('chart')} tone="brand" hint="Completed orders, product total" />
         <StatCard label="Orders" value={formatNumber(stats.orders)} icon={icon('receipt')} tone="orange" hint={`${formatNumber(stats.pendingOrders)} waiting to ship`} />
         <StatCard label="Products sold" value={formatNumber(stats.productsSold)} icon={icon('box')} tone="success" hint={`${stats.liveProducts} of ${stats.products} products live`} />
         <StatCard label="Seller balance" value={formatMoney(stats.balance)} icon={icon('wallet')} tone="warning" hint={`${formatMoney(stats.availableBalance)} available · ${formatMoney(stats.pendingBalance)} on hold`} />

@@ -554,6 +554,15 @@ If you only need the server, run `npm run build` once and then `php artisan serv
 - `vendor/bin/pint`: clean. `npm run build`: succeeds.
 - Browser responsive sweep on MySQL: 76 pages × 3 widths, all clean.
 
+## Standard pricing — done (2026-12-07)
+
+- Rule: `total = products + products × 5.61% admin fee + rider fee − voucher`, computed only in `App\Services\Ordering\OrderPricingService` and stored on each seller order (`admin_fee_rate`, `admin_fee`, `shipping_fee`, `total`) and order (`admin_fee_total`, `grand_total`).
+- Sellers pay no commission on new orders; the admin fee is Onetap's revenue (ledger `admin_fee`).
+- Refunds return the refunded products plus their admin fee; the rider fee is not refunded.
+- Rate: Admin → Settings → Finance → Customer admin fee (default 5.61).
+- Testing: 363 tests pass, including `OrderPricingTest` and an end-to-end check that the customer total, COD amount, payment and ledger agree (₱1,000 → ₱56.10 fee + ₱59 rider fee = ₱1,115.10).
+- There is no order-editing feature, so "recalculate on edit" has nothing to hook into yet; any future edit flow must call `OrderPricingService::quote()` again.
+
 ## Known issues / notes
 
 - The migrations reached MySQL before the explicit `php artisan migrate` step: that step reported "Nothing to migrate" (all 15 already in batch 1). Nothing was dropped and the database was empty beforehand.

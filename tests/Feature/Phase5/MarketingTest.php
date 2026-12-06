@@ -79,15 +79,17 @@ test('a fixed voucher discounts the seller order, reduces commission and is rede
     $this->actingAs($this->customer)->get('/checkout?vouchers['.$this->shop->id.']=save50')->assertInertia(fn (Assert $page) => $page
         ->where('groups.0.voucher.discount', '50.00')
         ->where('summary.discount_total', '50.00')
-        ->where('summary.grand_total', '409.00'));
+        ->where('summary.admin_fee_total', '22.44')   // 5.61% of the ₱400 product total, before the voucher
+        ->where('summary.grand_total', '431.44'));
 
     $this->actingAs($this->customer)->post('/checkout', ['address_id' => $this->address->id, 'payment_method' => 'cod', 'vouchers' => [$this->shop->id => 'SAVE50']])->assertSessionHasNoErrors();
 
     $sellerOrder = Order::first()->sellerOrders()->first();
     expect($sellerOrder->discount)->toBe('50.00')
-        ->and($sellerOrder->total)->toBe('409.00')
-        ->and($sellerOrder->commission_amount)->toBe('17.50')
-        ->and($sellerOrder->seller_earning)->toBe('332.50')
+        ->and($sellerOrder->admin_fee)->toBe('22.44')
+        ->and($sellerOrder->total)->toBe('431.44')
+        ->and($sellerOrder->commission_amount)->toBe('0.00')
+        ->and($sellerOrder->seller_earning)->toBe('350.00')   // 400 − 50 shop-funded voucher
         ->and(Order::first()->discount_total)->toBe('50.00')
         ->and(Voucher::first()->used_count)->toBe(1)
         ->and(VoucherRedemption::count())->toBe(1);
@@ -107,9 +109,9 @@ test('percent vouchers respect the cap and free-shipping vouchers cover delivery
     $sellerOrder = Order::first()->sellerOrders()->first();
 
     expect($sellerOrder->discount)->toBe('59.00')
-        ->and($sellerOrder->total)->toBe('600.00')
-        ->and($sellerOrder->commission_amount)->toBe('30.00')
-        ->and($sellerOrder->seller_earning)->toBe('511.00');
+        ->and($sellerOrder->total)->toBe('633.66')   // 600 + 33.66 admin fee + 59 rider fee − 59 free shipping
+        ->and($sellerOrder->commission_amount)->toBe('0.00')
+        ->and($sellerOrder->seller_earning)->toBe('541.00');  // 600 − 59 shop-funded free shipping
 });
 
 test('voucher rules: minimum spend, other shops, schedule and usage limits', function () {
@@ -132,5 +134,6 @@ test('the api applies vouchers at checkout', function () {
 
     $this->withToken($token)->postJson('/api/v1/orders', ['address_id' => $this->address->id, 'payment_method' => 'cod', 'vouchers' => [$this->shop->id => 'save50']])
         ->assertCreated()
-        ->assertJsonPath('data.grand_total', '409.00');
+        ->assertJsonPath('data.admin_fee_total', '22.44')
+        ->assertJsonPath('data.grand_total', '431.44');
 });

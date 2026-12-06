@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
 import AssignRider from '../../../Components/logistics/AssignRider';
+import PriceBreakdown from '../../../Components/store/PriceBreakdown';
 import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
 import LogisticsLayout from '../../../Layouts/LogisticsLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
@@ -55,10 +56,14 @@ export default function Show({ shipment, riders }) {
           </div>
           <Card title="Parcel" bodyClassName="">
             <DataTable rowKey={(row) => `${row.name}-${row.variation}`} rows={shipment.items} columns={[{ key: 'name', label: 'Item', render: (row) => <span>{row.name}{row.variation !== 'Default' && <span className="block text-xs text-gray-500">{row.variation}</span>}</span> }, { key: 'quantity', label: 'Qty' }]} />
-            <dl className="space-y-1.5 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
-              <div className="flex justify-between font-semibold text-gray-800 dark:text-white/90"><dt>Collect on delivery</dt><dd>{formatMoney(shipment.cod_amount)}</dd></div>
-              <div className="flex justify-between text-gray-600 dark:text-gray-400"><dt>Your delivery fee</dt><dd>{formatMoney(shipment.delivery_fee)}</dd></div>
-            </dl>
+            <div className="space-y-2 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
+              {Number(shipment.cod_amount) > 0 && shipment.pricing ? (
+                <PriceBreakdown pricing={shipment.pricing} totalLabel="Collect on delivery" />
+              ) : (
+                <div className="flex justify-between font-semibold text-gray-800 dark:text-white/90"><span>Collect on delivery</span><span>{formatMoney(shipment.cod_amount)}</span></div>
+              )}
+              <div className="flex justify-between text-gray-600 dark:text-gray-400"><span>Your delivery fee</span><span>{formatMoney(shipment.delivery_fee)}</span></div>
+            </div>
           </Card>
           {(shipment.proof || shipment.collection) && (
             <Card title="Proof of delivery & COD">

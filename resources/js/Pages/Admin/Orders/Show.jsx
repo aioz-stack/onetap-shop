@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
+import PriceBreakdown from '../../../Components/store/PriceBreakdown';
 import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
@@ -44,28 +45,15 @@ export default function Show({ order }) {
               { key: 'line_total', label: 'Total', className: 'text-right', headerClassName: 'text-right', render: (row) => formatMoney(row.line_total) },
             ]}
           />
-          <dl className="space-y-2 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
-            {[
-              ['Items subtotal', order.items_subtotal],
-              ['Shipping fee', order.shipping_fee],
-              ['Discount', `-${order.discount}`],
-            ].map(([label, value]) => (
-              <div key={label} className="flex justify-between text-gray-600 dark:text-gray-400">
-                <dt>{label}</dt>
-                <dd>{formatMoney(value)}</dd>
-              </div>
-            ))}
-            <div className="flex justify-between font-semibold text-gray-800 dark:text-white/90">
-              <dt>Order total</dt>
-              <dd>{formatMoney(order.total)}</dd>
-            </div>
+          <div className="space-y-2 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
+            <PriceBreakdown pricing={order.pricing} totalLabel="Order total" />
             <div className="flex justify-between text-xs text-gray-500">
-              <dt>Commission ({order.commission_rate}%) · seller earns</dt>
-              <dd>
+              <span>Commission{Number(order.commission_amount) > 0 ? ` (${order.commission_rate}%)` : ''} · seller earns</span>
+              <span>
                 {formatMoney(order.commission_amount)} · {formatMoney(order.seller_earning)}
-              </dd>
+              </span>
             </div>
-          </dl>
+          </div>
         </Card>
 
         <div className="space-y-6">

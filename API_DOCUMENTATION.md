@@ -192,15 +192,15 @@ Sign in with `app: customer`. Browsing works signed out; cart, checkout and acco
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | /cart | `?address_id=` for delivery quotes, `?vouchers[shop_id]=CODE` to preview vouchers (shop or Onetap codes). `{ groups: [{shop, items[], subtotal, shipping{fee, covered, free}, voucher|voucher_error, total}], summary }` |
+| GET | /cart | `?address_id=` for delivery quotes, `?vouchers[shop_id]=CODE` to preview vouchers (shop or Onetap codes). `{ groups: [{shop, items[], subtotal, shipping{fee, covered, free}, voucher|voucher_error, admin_fee, pricing, total}], summary{items_subtotal, admin_fee_rate, admin_fee_total, shipping_total, discount_total, grand_total, pricing} }`. `pricing` = `{items_subtotal, admin_fee_rate, admin_fee, rider_fee, discount, total}`: show it as the breakdown, never recompute it |
 | POST | /cart/items | `variation_id, quantity` → 201 with the cart. 422 if out of stock, unavailable, on vacation or your own shop |
 | PATCH / DELETE | /cart/items/{id} | PATCH: `quantity?`, `is_selected?` |
-| POST | /orders | `address_id, payment_method (cod), notes?, vouchers?{shop_id: CODE}` → 201 `{ order_number, grand_total, shipping_total, seller_orders[] }`. Checks out the selected items, one order per shop. An Onetap voucher works once per order. 10/min |
+| POST | /orders | `address_id, payment_method (cod), notes?, vouchers?{shop_id: CODE}` → 201 `{ order_number, items_subtotal, admin_fee_total, shipping_total, discount_total, grand_total, pricing, seller_orders[] }`. Checks out the selected items, one order per shop. An Onetap voucher works once per order. 10/min |
 | GET | /orders | `?tab=unpaid|to_ship|shipping|completed|cancelled|return_refund` |
 | GET | /orders/{id} | Items, address, `timeline[]` (order events merged with delivery steps), `shipment{tracking_number, status, status_label}`, refund, `can{cancel, confirm_received, request_refund, review}` |
 | POST | /orders/{id}/cancel | `reason`; only while Unpaid or Pending |
 | POST | /orders/{id}/confirm-received | Delivered → Completed |
-| POST | /orders/{id}/refund | `reason, details?, amount? (≤ items total)` → 201. 10/min |
+| POST | /orders/{id}/refund | `reason, details?, amount? (product amount, ≤ items total)` → 201. The refund adds the admin fee on that amount (full refund = the whole admin fee); the rider fee is not refunded. 10/min |
 | GET | /refunds | Your refund requests |
 
 ### Reviews

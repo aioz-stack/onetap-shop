@@ -24,7 +24,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Turns the selected cart items into one order with one seller order per shop.
  * Everything happens in a single transaction: stock is locked and reserved,
- * the address is snapshotted, commission is fixed at the current rate, and the cart is cleared.
+ * the address is snapshotted, prices and the admin fee are fixed, and the cart is cleared.
+ *
+ * Onetap earns from the customer-paid admin fee only: no commission is deducted from sellers.
  */
 class CheckoutService
 {
@@ -35,6 +37,7 @@ class CheckoutService
         private AuditLogger $auditLogger,
         private PricingService $pricing,
         private VoucherService $vouchers,
+        private OrderPricingService $orderPricing,
     ) {}
 
     /**
@@ -71,13 +74,15 @@ class CheckoutService
 
             $this->assertItemsPurchasable($items, $variations);
 
-            $rate = number_format((float) $this->settings->get('finance', 'commission_rate', '5'), 2, '.', '');
+
+            $adminFeeRate = $this->orderPricing->adminFeeRate();
             $order = Order::query()->create([
                 'order_number' => $this->orderNumber(),
                 'user_id' => $customer->id,
                 'payment_method' => $method,
                 'payment_status' => PaymentStatus::Pending,
                 'items_subtotal' => '0.00',
+                'admin_fee_total' => '0.00',
                 'shipping_total' => '0.00',
                 'grand_total' => '0.00',
                 'notes' => $notes,
@@ -86,9 +91,7 @@ class CheckoutService
 
             $order->address()->create($address->only(['recipient_name', 'phone', 'region', 'province', 'city', 'barangay', 'street', 'postal_code', 'lat', 'lng']));
 
-            $itemsTotal = '0.00';
-            $shippingTotal = '0.00';
-            $discountTotal = '0.00';
+            $quotes = [];
             $sequence = 1;
             $usedVoucherIds = [];
             $unitPrices = $items->mapWithKeys(fn (CartItem $item) => [$item->id => $this->pricing->unitPrice($item->variation->product, $variations[$item->product_variation_id]->price)]);
@@ -115,24 +118,30 @@ class CheckoutService
                     $usedVoucherIds[] = $applied['voucher']->id;
                 }
 
-                // Shop vouchers are funded by the seller: commission is charged on the discounted item total and the
-                // discount comes out of the seller's earning. Platform vouchers (no shop) are funded by Onetap: the
-                // seller is paid as if there were no voucher, and the cost is booked at completion.
+                // Shop vouchers are funded by the seller: the discount comes out of the seller's earning.
+                // Platform vouchers (no shop) are funded by Onetap: the seller is paid as if there were no voucher,
+                // and the cost is booked at completion. The admin fee is the marketplace's only cut, paid by the
+                // customer, so nothing else is deducted from the seller (no double charge).
                 $platformFunded = $applied && $applied['voucher']->shop_id === null;
-                $commission = bcdiv(bcmul(bcsub($subtotal, $platformFunded ? '0.00' : ($applied['item_discount'] ?? '0.00'), 2), $rate, 4), '100', 2);
+
+                // Centralized pricing: products + admin fee + rider fee − voucher. Stored so history never drifts.
+                $price = $this->orderPricing->quote($subtotal, $quote['fee'], $discount, $adminFeeRate);
+                $quotes[] = $price;
 
                 $sellerOrder = $order->sellerOrders()->create([
                     'shop_id' => $shopItems->first()->variation->product->shop_id,
                     'reference' => $order->order_number.'-'.$sequence++,
                     'status' => $method === PaymentMethod::Cod ? SellerOrderStatus::Pending : SellerOrderStatus::Unpaid,
-                    'items_subtotal' => $subtotal,
-                    'shipping_fee' => $quote['fee'],
-                    'discount' => $discount,
+                    'items_subtotal' => $price['items_subtotal'],
+                    'admin_fee_rate' => $price['admin_fee_rate'],
+                    'admin_fee' => $price['admin_fee'],
+                    'shipping_fee' => $price['rider_fee'],
+                    'discount' => $price['discount'],
                     'voucher_id' => $applied['voucher']->id ?? null,
-                    'total' => bcsub(bcadd($subtotal, $quote['fee'], 2), $discount, 2),
-                    'commission_rate' => $rate,
-                    'commission_amount' => $commission,
-                    'seller_earning' => bcsub(bcsub($subtotal, $commission, 2), $platformFunded ? '0.00' : $discount, 2),
+                    'total' => $price['total'],
+                    'commission_rate' => '0.00',
+                    'commission_amount' => '0.00',
+                    'seller_earning' => bcsub($subtotal, $platformFunded ? '0.00' : $discount, 2),
                 ]);
 
                 foreach ($shopItems as $item) {
@@ -159,21 +168,24 @@ class CheckoutService
                 if ($applied) {
                     $this->vouchers->redeem($applied['voucher'], $customer, $order, $discount);
                 }
-
-                $itemsTotal = bcadd($itemsTotal, $subtotal, 2);
-                $shippingTotal = bcadd($shippingTotal, $quote['fee'], 2);
-                $discountTotal = bcadd($discountTotal, $discount, 2);
             }
 
-            $grandTotal = bcsub(bcadd($itemsTotal, $shippingTotal, 2), $discountTotal, 2);
+            $totals = $this->orderPricing->combine($quotes);
+            $grandTotal = $totals['total'];
             $this->assertCodLimit($method, $grandTotal);
 
-            $order->forceFill(['items_subtotal' => $itemsTotal, 'shipping_total' => $shippingTotal, 'discount_total' => $discountTotal, 'grand_total' => $grandTotal])->save();
+            $order->forceFill([
+                'items_subtotal' => $totals['items_subtotal'],
+                'admin_fee_total' => $totals['admin_fee'],
+                'shipping_total' => $totals['rider_fee'],
+                'discount_total' => $totals['discount'],
+                'grand_total' => $grandTotal,
+            ])->save();
             $order->payments()->create(['method' => $method, 'amount' => $grandTotal, 'status' => PaymentStatus::Pending]);
 
             CartItem::query()->whereKey($items->pluck('id'))->delete();
 
-            $this->auditLogger->log('order.placed', $order, newValues: ['grand_total' => $grandTotal, 'shops' => $sequence - 1], actor: $customer);
+            $this->auditLogger->log('order.placed', $order, newValues: ['items_subtotal' => $totals['items_subtotal'], 'admin_fee' => $totals['admin_fee'], 'rider_fee' => $totals['rider_fee'], 'discount' => $totals['discount'], 'grand_total' => $grandTotal, 'shops' => $sequence - 1], actor: $customer);
 
             return $order;
         });

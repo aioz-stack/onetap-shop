@@ -69,9 +69,9 @@ test('Onetap funds platform vouchers: the seller is paid in full', function () {
 
     $sellerOrder = Order::query()->sole()->sellerOrders()->sole();
     expect($sellerOrder->discount)->toBe('50.00')
-        ->and($sellerOrder->total)->toBe('409.00')
-        ->and($sellerOrder->commission_amount)->toBe('20.00')   // 5% of the full ₱400
-        ->and($sellerOrder->seller_earning)->toBe('380.00');    // not reduced by the voucher
+        ->and($sellerOrder->total)->toBe('431.44')
+        ->and($sellerOrder->commission_amount)->toBe('0.00')    // no seller commission
+        ->and($sellerOrder->seller_earning)->toBe('400.00');    // not reduced by the voucher
 
     // Completion books the voucher cost against marketplace revenue.
     $status = app(OrderStatusService::class);
@@ -84,11 +84,12 @@ test('Onetap funds platform vouchers: the seller is paid in full', function () {
     expect(Transaction::query()->where('type', TransactionType::PlatformVoucher)->sole()->amount)->toBe('50.00');
 
     $summary = app(FinanceReportService::class)->summary();
-    expect($summary['commission'])->toBe('20.00')
+    expect($summary['commission'])->toBe('0.00')
+        ->and($summary['adminFees'])->toBe('22.44')
         ->and($summary['platformVouchers'])->toBe('50.00')
-        ->and($summary['netRevenue'])->toBe('-30.00');
+        ->and($summary['netRevenue'])->toBe('-27.56');   // 22.44 admin fee − 50.00 voucher
 
-    $this->actingAs($this->admin)->get('/admin/finance')->assertInertia(fn (Assert $page) => $page->where('allTime.netRevenue', '-30.00'));
+    $this->actingAs($this->admin)->get('/admin/finance')->assertInertia(fn (Assert $page) => $page->where('allTime.netRevenue', '-27.56'));
 });
 
 test('shop vouchers still come out of the seller earning', function () {
@@ -98,7 +99,7 @@ test('shop vouchers still come out of the seller earning', function () {
     $this->actingAs($this->customer)->post('/checkout', ['address_id' => $this->address->id, 'payment_method' => 'cod', 'vouchers' => [$this->shop->id => 'SAVE50']])->assertSessionHasNoErrors();
 
     $sellerOrder = Order::query()->sole()->sellerOrders()->sole();
-    expect($sellerOrder->commission_amount)->toBe('17.50')->and($sellerOrder->seller_earning)->toBe('332.50');
+    expect($sellerOrder->commission_amount)->toBe('0.00')->and($sellerOrder->seller_earning)->toBe('350.00');
 });
 
 test('a platform voucher works once per order', function () {

@@ -46,16 +46,16 @@ test('a rider app completes a delivery over the API', function () {
     $this->post("/api/v1/rider/deliveries/{$this->shipment->id}/proof", [
         'photo' => UploadedFile::fake()->image('proof.jpg'),
         'recipient_name' => 'Juan Dela Cruz',
-        'amount_collected' => '359.00',
+        'amount_collected' => '375.83',
     ], ['Accept' => 'application/json'])->assertCreated()
         ->assertJsonPath('data.status', 'delivered')
-        ->assertJsonPath('data.collection.amount_collected', '359.00')
+        ->assertJsonPath('data.collection.amount_collected', '375.83')
         ->assertJsonPath('data.proof.recipient_name', 'Juan Dela Cruz');
 
     $this->get("/api/v1/rider/deliveries/{$this->shipment->id}/proof-photo")->assertOk();
     $this->getJson('/api/v1/rider/dashboard')->assertOk()->assertJsonPath('data.stats.completedToday', 1)->assertJsonPath('data.stats.earningsToday', '35.00');
-    $this->getJson('/api/v1/rider/cod')->assertOk()->assertJsonPath('data.summary.inHand', '359.00');
-    $this->postJson('/api/v1/rider/cod/remittances', ['amount' => '359.00'])->assertCreated()->assertJsonPath('data.status', 'submitted');
+    $this->getJson('/api/v1/rider/cod')->assertOk()->assertJsonPath('data.summary.inHand', '375.83');
+    $this->postJson('/api/v1/rider/cod/remittances', ['amount' => '375.83'])->assertCreated()->assertJsonPath('data.status', 'submitted');
     $this->getJson('/api/v1/rider/assignments?scope=history')->assertOk()->assertJsonCount(1, 'data');
 
     expect($this->shipment->fresh()->status)->toBe(ShipmentStatus::Delivered);

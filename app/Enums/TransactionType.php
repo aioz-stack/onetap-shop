@@ -15,4 +15,5 @@ enum TransactionType: string
     case CodCollection = 'cod_collection';
     case Remittance = 'remittance';
     case PlatformVoucher = 'platform_voucher';
+    case AdminFee = 'admin_fee';
 }

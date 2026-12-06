@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import PriceBreakdown from '../../Components/store/PriceBreakdown';
 import { ProductImage } from '../../Components/store/ProductCard';
 import QuantityInput from '../../Components/store/QuantityInput';
 import { Button, Card, EmptyState } from '../../Components/ui';
@@ -81,9 +82,8 @@ export default function Cart({ groups, summary, hasAddress }) {
               </ul>
 
               {group.shipping && (
-                <div className="flex justify-between border-t border-gray-100 px-4 py-3 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-400">
-                  <span>{group.shipping.free ? 'Free delivery' : 'Delivery fee'}</span>
-                  <span>{formatMoney(group.shipping.fee)}</span>
+                <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
+                  <PriceBreakdown pricing={group.pricing} freeDelivery={group.shipping.free} totalLabel="Shop total" />
                 </div>
               )}
             </Card>
@@ -92,20 +92,7 @@ export default function Cart({ groups, summary, hasAddress }) {
 
         <aside className="min-w-0">
           <Card title="Order summary" className="lg:sticky lg:top-36">
-            <dl className="space-y-2 text-sm">
-              <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                <dt>Items ({summary.selected_quantity})</dt>
-                <dd>{formatMoney(summary.items_subtotal)}</dd>
-              </div>
-              <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                <dt>Delivery</dt>
-                <dd>{formatMoney(summary.shipping_total)}</dd>
-              </div>
-              <div className="flex justify-between border-t border-gray-100 pt-3 text-base font-semibold text-gray-800 dark:border-gray-800 dark:text-white/90">
-                <dt>Total</dt>
-                <dd>{formatMoney(summary.grand_total)}</dd>
-              </div>
-            </dl>
+            <PriceBreakdown pricing={summary.pricing} itemsLabel={`Product subtotal (${summary.selected_quantity} item${summary.selected_quantity === 1 ? '' : 's'})`} />
             {!hasAddress && <p className="mt-3 text-xs text-gray-500">Delivery fees are estimates until you add an address at checkout.</p>}
             <Button href="/checkout" size="lg" className={`mt-5 w-full ${summary.selected_lines ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!summary.selected_lines}>
               Check out

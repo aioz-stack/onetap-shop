@@ -26,7 +26,7 @@ class RiderJobs
     {
         return DeliveryAssignment::query()
             ->where('rider_profile_id', $rider->id)
-            ->with(['shipment.sellerOrder:id,reference,shop_id', 'shipment.sellerOrder.shop:id,name']);
+            ->with(['shipment.sellerOrder:id,reference,shop_id,items_subtotal,admin_fee_rate,admin_fee,shipping_fee,discount,total', 'shipment.sellerOrder.shop:id,name']);
     }
 
     /**
@@ -67,6 +67,8 @@ class RiderJobs
         $open = in_array($job->status, self::OPEN, true);
 
         return self::row($job) + [
+            // What the COD amount is made of, so the rider can explain it to the customer.
+            'pricing' => $shipment->sellerOrder?->pricing(),
             'pickup_address' => $shipment->pickup_address,
             'dropoff_address' => $shipment->dropoff_address,
             'items' => $shipment->items->map(fn ($item) => ['name' => $item->orderItem?->product_name, 'variation' => $item->orderItem?->variation_label, 'quantity' => $item->quantity])->values(),

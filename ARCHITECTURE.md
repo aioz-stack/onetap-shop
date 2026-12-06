@@ -166,9 +166,13 @@ Money (all `DECIMAL(14,2)`, currency PHP):
 1. Checkout: stock reserved, `orders` + `seller_orders` created, payment row `pending` (COD).
 2. Delivered: the rider submits proof (photo on the private disk, recipient, GPS) and the cash collected → `delivery_proofs` + `rider_collections` (a mismatch is flagged as a discrepancy). When the cash covers the seller order it gets `paid_at`; once every active seller order is paid, the order and its payment row become `paid`.
 3. Rider remits daily → `rider_remittances` confirmed by logistics; discrepancies flagged.
-   Vouchers: a shop voucher is funded by the seller (commission on the discounted items, discount taken from the earning). A platform voucher is funded by Onetap (seller paid in full; a `platform_voucher` debit is booked at completion; net revenue = commission − platform vouchers).
-4. Completed: ledger `transactions` posted — seller earning (subtotal − commission − voucher share),
-   admin commission, logistics delivery fee. Seller `pending_balance → available_balance` after the
+   **Pricing rule** (`App\Services\Ordering\OrderPricingService`, the only place it is computed):
+   `total = product subtotal + round_half_up(product subtotal × 5.61%) + rider fee − voucher`, per seller order.
+   The rate is the `finance.admin_fee_rate` setting (default 5.61) and is stored on each seller order, as are the admin fee and rider fee, so history never drifts. The order's admin fee is the sum of its shops' fees. The rider fee is fixed at checkout; reassigning riders does not change it. Cart, checkout, payments, COD amounts, refunds, reports and every panel read these stored values.
+   Sellers pay no commission (since 2026-12-07): the customer-paid admin fee is Onetap's only cut.
+   Vouchers: a shop voucher is funded by the seller (discount taken from the earning). A platform voucher is funded by Onetap (seller paid in full; a `platform_voucher` debit is booked at completion). The admin fee is always based on the full product subtotal. Net revenue = commission (legacy orders) + admin fees − platform vouchers.
+4. Completed: ledger `transactions` posted — seller earning (subtotal − shop voucher share),
+   `admin_fee` credit, logistics delivery fee. A refund returns the refunded products plus their admin fee (never the rider fee) and books an `admin_fee` debit once. Seller `pending_balance → available_balance` after the
    hold period (setting).
 5. Seller withdrawals draw from available balance → admin approves/pays.
 

@@ -81,6 +81,7 @@ class Checkout extends Controller
             'order' => [
                 'order_number' => $order->order_number,
                 'grand_total' => $order->grand_total,
+                'pricing' => $order->pricing(),
                 'payment_method' => $order->payment_method->value,
                 'address' => $order->address?->only(['recipient_name', 'phone', 'street', 'barangay', 'city', 'province']),
                 'seller_orders' => $order->sellerOrders->map(fn ($sellerOrder) => [
@@ -88,6 +89,7 @@ class Checkout extends Controller
                     'reference' => $sellerOrder->reference,
                     'shop' => $sellerOrder->shop?->name,
                     'total' => $sellerOrder->total,
+                    'pricing' => $sellerOrder->pricing(),
                 ]),
             ],
         ]);

@@ -35,7 +35,7 @@ function SalesChart({ chart }) {
 
 export default function Dashboard({ stats, salesChart, recentTransactions, recentActivities }) {
   const cards = [
-    { label: 'Marketplace revenue', value: formatMoney(stats.revenue), icon: icon('wallet'), tone: 'brand', hint: `Commission on ${formatMoney(stats.gmv)} completed sales` },
+    { label: 'Marketplace revenue', value: formatMoney(stats.revenue), icon: icon('wallet'), tone: 'brand', hint: `Commission ${formatMoney(stats.commission)} + admin fees ${formatMoney(stats.adminFees)} · ${formatMoney(stats.gmv)} completed sales` },
     { label: 'Total orders', value: formatNumber(stats.orders), icon: icon('receipt'), tone: 'orange' },
     { label: 'Pending orders', value: formatNumber(stats.pendingOrders), icon: icon('clipboard'), tone: 'warning', hint: 'Waiting to ship' },
     { label: 'Completed orders', value: formatNumber(stats.completedOrders), icon: icon('star'), tone: 'success' },

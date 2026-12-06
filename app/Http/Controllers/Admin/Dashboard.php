@@ -12,6 +12,7 @@ use App\Models\RiderProfile;
 use App\Models\SellerOrder;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\Finance\FinanceReportService;
 use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -24,10 +25,14 @@ class Dashboard extends Controller
         $usersWithRole = fn (RoleName $role) => User::query()->whereHas('roles', fn ($query) => $query->where('name', $role->value))->count();
         $ordersIn = fn (array $statuses) => SellerOrder::query()->whereIn('status', $statuses)->count();
         $tabs = SellerOrderStatus::tabs();
+        $finance = app(FinanceReportService::class)->summary();
 
         return Inertia::render('Admin/Dashboard', [
             'stats' => [
-                'revenue' => Money::format(SellerOrder::query()->where('status', SellerOrderStatus::Completed)->sum('commission_amount')),
+                // Commission + customer admin fees (net of refunds) − platform vouchers, from the same report as Finance.
+                'revenue' => $finance['netRevenue'],
+                'commission' => $finance['commission'],
+                'adminFees' => $finance['adminFees'],
                 'gmv' => Money::format(SellerOrder::query()->where('status', SellerOrderStatus::Completed)->sum('total')),
                 'orders' => SellerOrder::query()->count(),
                 'pendingOrders' => $ordersIn($tabs['to_ship']['statuses']),

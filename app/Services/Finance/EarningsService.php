@@ -42,6 +42,13 @@ class EarningsService
                 ]);
             }
 
+            // The customer-paid admin fee is marketplace revenue. It is booked once, on completion.
+            if (bccomp((string) $order->admin_fee, '0', 2) > 0) {
+                $this->ledger->record(TransactionType::AdminFee, TransactionDirection::Credit, (string) $order->admin_fee, $order, [
+                    'description' => "Admin fee ({$order->admin_fee_rate}%) on {$order->reference}",
+                ]);
+            }
+
             // Onetap funds platform vouchers: book the cost against marketplace revenue.
             $order->loadMissing('voucher');
 

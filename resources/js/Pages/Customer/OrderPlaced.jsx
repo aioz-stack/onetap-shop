@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { AddressText } from '../../Components/store/AddressForm';
+import PriceBreakdown from '../../Components/store/PriceBreakdown';
 import { Button, Card } from '../../Components/ui';
 import CustomerLayout from '../../Layouts/CustomerLayout';
 import { formatMoney } from '../../lib/format';
@@ -32,6 +33,9 @@ export default function OrderPlaced({ order }) {
               </li>
             ))}
           </ul>
+          <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
+            <PriceBreakdown pricing={order.pricing} riderFeeLabel={`Rider fee (${order.seller_orders.length} shop${order.seller_orders.length > 1 ? 's' : ''})`} totalLabel="Total to pay on delivery" />
+          </div>
           <div className="mt-4 border-t border-gray-100 pt-4 text-sm dark:border-gray-800">
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">Delivering to</p>
             <AddressText address={order.address} />

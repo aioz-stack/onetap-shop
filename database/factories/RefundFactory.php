@@ -22,7 +22,9 @@ class RefundFactory extends Factory
             'user_id' => fn (array $attributes) => SellerOrder::find($attributes['seller_order_id'])->order->user_id,
             'reason' => 'Item arrived damaged',
             'details' => 'The box was crushed.',
-            'amount' => '300.00',
+            'items_amount' => '300.00',
+            'admin_fee' => '16.83',
+            'amount' => '316.83',
             'status' => RefundStatus::Requested,
         ];
     }

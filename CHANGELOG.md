@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### 2026-12-07 — Standard pricing: 5.61% customer admin fee
+
+**Added**
+- `OrderPricingService`: the one pricing rule for the whole system — `total = products + products × 5.61% + rider fee − voucher`, admin fee rounded half-up to the centavo, per seller order (order = sum of shops).
+- Setting `finance.admin_fee_rate` (default 5.61, public). Placed orders keep their rate.
+- Migration `2026_12_07_100000_add_admin_fee_to_orders` (applied to MySQL, additive): `orders.admin_fee_total`, `seller_orders.admin_fee_rate` + `admin_fee`, `refunds.items_amount` + `admin_fee`. Older orders keep a 0 admin fee, which is what those customers paid.
+- `transactions.type = admin_fee`: credit on completion, debit when a refund returns it.
+- `pricing` breakdown (products, admin fee, rider fee, voucher, total) in the cart, checkout, order placed, customer/seller/admin order pages, rider delivery and logistics shipment pages, and the API. Shared `PriceBreakdown` component.
+- Finance reports and CSV: product sales, admin fees, rider fees; net revenue = commission + admin fees − platform vouchers. The admin dashboard revenue card uses the same report.
+- `tests/Feature/OrderPricingTest.php`.
+
+**Changed**
+- Sellers no longer pay commission on new orders (`commission_rate`/`commission_amount` = 0); the `finance.commission_rate` setting was removed from the schema. Seller earning = product subtotal − shop-funded voucher.
+- Shipment COD amounts, payment rows and grand totals include the admin fee.
+- Refunds return products + their admin fee (not the rider fee).
+
 ### 2026-11-16 — API ready for the customer, seller and rider mobile apps
 
 **Added**

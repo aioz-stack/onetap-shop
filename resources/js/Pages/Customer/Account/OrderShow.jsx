@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AddressText } from '../../../Components/store/AddressForm';
 import OrderActions from '../../../Components/store/OrderActions';
+import PriceBreakdown from '../../../Components/store/PriceBreakdown';
 import { ProductImage } from '../../../Components/store/ProductCard';
 import { StarInput } from '../../../Components/store/Stars';
 import { Button, Card, FormField, Modal, StatusBadge, Textarea } from '../../../Components/ui';
@@ -129,12 +130,10 @@ export default function OrderShow({ order }) {
               </li>
             ))}
           </ul>
-          <dl className="space-y-1.5 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
-            <div className="flex justify-between text-gray-600 dark:text-gray-400"><dt>Items</dt><dd>{formatMoney(order.items_subtotal)}</dd></div>
-            <div className="flex justify-between text-gray-600 dark:text-gray-400"><dt>Delivery</dt><dd>{formatMoney(order.shipping_fee)}</dd></div>
-            <div className="flex justify-between font-semibold text-gray-800 dark:text-white/90"><dt>Total</dt><dd>{formatMoney(order.total)}</dd></div>
-            <div className="flex justify-between text-xs text-gray-500"><dt>Payment</dt><dd className="uppercase">{order.payment_method} · {order.payment_status}</dd></div>
-          </dl>
+          <div className="space-y-2 border-t border-gray-100 px-5 py-4 text-sm dark:border-gray-800">
+            <PriceBreakdown pricing={order.pricing} />
+            <div className="flex justify-between text-xs text-gray-500"><span>Payment</span><span className="uppercase">{order.payment_method} · {order.payment_status}</span></div>
+          </div>
         </Card>
 
         <div className="space-y-5">

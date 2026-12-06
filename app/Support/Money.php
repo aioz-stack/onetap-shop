@@ -12,4 +12,16 @@ class Money
     {
         return number_format((float) ($value ?? 0), 2, '.', '');
     }
+
+    /**
+     * Round a decimal string to centavos, half away from zero, without going through floats.
+     */
+    public static function round(string $value, int $scale = 2): string
+    {
+        $half = '0.'.str_repeat('0', $scale).'5';
+
+        return str_starts_with(ltrim($value), '-')
+            ? bcsub($value, $half, $scale)
+            : bcadd($value, $half, $scale);
+    }
 }

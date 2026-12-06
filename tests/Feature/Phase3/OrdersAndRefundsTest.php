@@ -101,7 +101,7 @@ test('approving a refund with restock returns stock and records a refund transac
         ->and($variation->fresh()->stock)->toBe(22);
 
     $transaction = Transaction::where('type', TransactionType::Refund)->first();
-    expect($transaction->amount)->toBe('300.00')
+    expect($transaction->amount)->toBe('316.83')   // 300.00 products + 16.83 admin fee
         ->and($transaction->direction)->toBe(TransactionDirection::Debit)
         ->and($transaction->shop_id)->toBe($order->shop_id);
 });

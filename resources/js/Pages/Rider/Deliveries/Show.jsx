@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import AppIcon from '../../../Components/AppIcon';
+import PriceBreakdown from '../../../Components/store/PriceBreakdown';
 import { Button, Card, Checkbox, FormField, Modal, Select, StatusBadge, Textarea, TextInput } from '../../../Components/ui';
 import RiderLayout from '../../../Layouts/RiderLayout';
 import { formatDateTime, formatMoney, headline } from '../../../lib/format';
@@ -189,6 +190,12 @@ export default function Show({ job, onShift }) {
           <span className="text-2xl font-semibold text-gray-800 dark:text-white/90">{Number(job.cod_amount) > 0 ? formatMoney(job.cod_amount) : '₱0.00'}</span>
         </div>
         {job.attempts > 0 && <p className="mt-2 text-xs text-warning-600 dark:text-warning-500">{job.attempts} failed attempt{job.attempts > 1 ? 's' : ''} so far</p>}
+        {Number(job.cod_amount) > 0 && job.pricing && (
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer text-xs font-medium text-brand-600">How this amount is computed</summary>
+            <PriceBreakdown pricing={job.pricing} totalLabel="Cash to collect" className="mt-2" />
+          </details>
+        )}
       </Card>
 
       {job.open && !onShift && (

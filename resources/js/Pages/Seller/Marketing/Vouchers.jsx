@@ -13,7 +13,7 @@ export default function Vouchers({ vouchers, types }) {
         title="Vouchers"
         description="Discount codes customers enter at checkout for your shop."
         emptyDescription="Create a code to reward regulars or attract new customers."
-        fundingNote="Your shop funds the discount: it is taken from your earning on the order, and commission is charged on the discounted item total."
+        fundingNote="Your shop funds the discount: it is taken from your earning on the order. The customer's admin fee is still based on the full product total."
       />
     </SellerLayout>
   );

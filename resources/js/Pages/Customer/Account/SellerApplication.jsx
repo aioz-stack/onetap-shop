@@ -95,7 +95,7 @@ export default function SellerApplication({ application, shopCategories }) {
         {!locked && (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <Checkbox label="I agree to the Onetap seller policies and commission terms." checked={form.data.agree} onChange={(event) => form.setData('agree', event.target.checked)} />
+              <Checkbox label="I agree to the Onetap seller policies and fee terms." checked={form.data.agree} onChange={(event) => form.setData('agree', event.target.checked)} />
               {form.errors.agree && <p className="mt-1 text-xs text-error-500">{form.errors.agree}</p>}
               {form.errors.business_name && status && <p className="mt-1 text-xs text-error-500">{form.errors.business_name}</p>}
             </div>

@@ -22,6 +22,8 @@ class SellerOrder extends Model
         'reference',
         'status',
         'items_subtotal',
+        'admin_fee_rate',
+        'admin_fee',
         'shipping_fee',
         'discount',
         'voucher_id',
@@ -47,6 +49,8 @@ class SellerOrder extends Model
         return [
             'status' => SellerOrderStatus::class,
             'items_subtotal' => 'decimal:2',
+            'admin_fee_rate' => 'decimal:2',
+            'admin_fee' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'discount' => 'decimal:2',
             'total' => 'decimal:2',
@@ -60,6 +64,16 @@ class SellerOrder extends Model
             'earnings_released_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The stored price breakdown (products, admin fee, rider fee, discount, total) from the centralized pricing rule.
+     *
+     * @return array{items_subtotal: string, admin_fee_rate: string, admin_fee: string, rider_fee: string, discount: string, total: string}
+     */
+    public function pricing(): array
+    {
+        return app(\App\Services\Ordering\OrderPricingService::class)->breakdown($this);
     }
 
     /**

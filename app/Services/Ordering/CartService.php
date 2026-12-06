@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Models\UserAddress;
 use App\Services\Catalog\PricingService;
 use App\Services\Marketing\VoucherService;
-use App\Support\Money;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -25,6 +24,7 @@ class CartService
         private ShippingFeeService $shipping,
         private PricingService $pricing,
         private VoucherService $vouchers,
+        private OrderPricingService $orderPricing,
     ) {}
 
     public function cartFor(User $user): ShoppingCart
@@ -97,7 +97,9 @@ class CartService
 
         $address ??= $user->addresses()->orderByDesc('is_default')->first();
         $groups = [];
-        $totals = ['items' => '0.00', 'shipping' => '0.00', 'discount' => '0.00', 'quantity' => 0, 'selected' => 0];
+        $totals = ['quantity' => 0, 'selected' => 0];
+        $quotes = [];
+        $adminFeeRate = $this->orderPricing->adminFeeRate();
 
         foreach ($items->groupBy(fn (CartItem $item) => $item->variation->product->shop_id) as $shopItems) {
             $shop = $shopItems->first()->variation->product->shop;
@@ -136,10 +138,6 @@ class CartService
             $hasSelection = bccomp($subtotal, '0', 2) > 0;
             $quote = $hasSelection ? $this->shipping->quote($address?->city, $address?->barangay, $subtotal) : null;
 
-            if ($quote) {
-                $totals['shipping'] = bcadd($totals['shipping'], $quote['fee'], 2);
-            }
-
             [$voucher, $voucherError] = [null, null];
             $code = trim((string) ($vouchers[$shop->id] ?? ''));
 
@@ -147,13 +145,17 @@ class CartService
                 try {
                     $applied = $this->vouchers->quote($code, $shop, $subtotal, $quote['fee'], $user);
                     $voucher = ['code' => $applied['voucher']->code, 'label' => $applied['label'], 'discount' => $applied['discount']];
-                    $totals['discount'] = bcadd($totals['discount'], $applied['discount'], 2);
                 } catch (ValidationException $exception) {
                     $voucherError = collect($exception->errors())->flatten()->first();
                 }
             }
 
-            $totals['items'] = bcadd($totals['items'], $subtotal, 2);
+            // Same centralized rule checkout stores: products + admin fee + rider fee − voucher.
+            $pricing = $this->orderPricing->quote($subtotal, $quote['fee'] ?? '0.00', $voucher['discount'] ?? '0.00', $adminFeeRate);
+
+            if ($hasSelection) {
+                $quotes[] = $pricing;
+            }
 
             $groups[] = [
                 'shop' => ['id' => $shop->id, 'name' => $shop->name, 'slug' => $shop->slug, 'vacation_mode' => $shop->vacation_mode],
@@ -163,17 +165,24 @@ class CartService
                 'voucher' => $voucher,
                 'voucher_code' => $code ?: null,
                 'voucher_error' => $voucherError,
-                'total' => Money::format(bcsub(bcadd($subtotal, $quote['fee'] ?? '0', 2), $voucher['discount'] ?? '0', 2)),
+                'admin_fee' => $pricing['admin_fee'],
+                'pricing' => $pricing,
+                'total' => $pricing['total'],
             ];
         }
+
+        $sum = $this->orderPricing->combine($quotes);
 
         return [
             'groups' => $groups,
             'summary' => [
-                'items_subtotal' => $totals['items'],
-                'shipping_total' => $totals['shipping'],
-                'discount_total' => $totals['discount'],
-                'grand_total' => bcsub(bcadd($totals['items'], $totals['shipping'], 2), $totals['discount'], 2),
+                'items_subtotal' => $sum['items_subtotal'],
+                'admin_fee_rate' => $adminFeeRate,
+                'admin_fee_total' => $sum['admin_fee'],
+                'shipping_total' => $sum['rider_fee'],
+                'discount_total' => $sum['discount'],
+                'grand_total' => $sum['total'],
+                'pricing' => ['admin_fee_rate' => $adminFeeRate] + $sum,
                 'selected_lines' => $totals['selected'],
                 'selected_quantity' => $totals['quantity'],
                 'address_id' => $address?->id,

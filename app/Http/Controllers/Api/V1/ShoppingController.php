@@ -137,8 +137,12 @@ class ShoppingController extends Controller
         return response()->json([
             'data' => [
                 'order_number' => $order->order_number,
-                'grand_total' => $order->grand_total,
+                'items_subtotal' => $order->items_subtotal,
+                'admin_fee_total' => $order->admin_fee_total,
                 'shipping_total' => $order->shipping_total,
+                'discount_total' => $order->discount_total,
+                'grand_total' => $order->grand_total,
+                'pricing' => $order->pricing(),
                 'seller_orders' => CustomerOrderResource::collection($order->sellerOrders)->resolve(),
             ],
         ], 201);
