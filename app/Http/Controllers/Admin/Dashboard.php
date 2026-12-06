@@ -13,7 +13,6 @@ use App\Models\SellerOrder;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Finance\FinanceReportService;
-use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,11 +28,13 @@ class Dashboard extends Controller
 
         return Inertia::render('Admin/Dashboard', [
             'stats' => [
-                // Commission + customer admin fees (net of refunds) − platform vouchers, from the same report as Finance.
+                // Admin fees deducted from sellers on completed orders (+ any legacy commission) − platform vouchers, from the same report as Finance.
                 'revenue' => $finance['netRevenue'],
                 'commission' => $finance['commission'],
                 'adminFees' => $finance['adminFees'],
-                'gmv' => Money::format(SellerOrder::query()->where('status', SellerOrderStatus::Completed)->sum('total')),
+                'gmv' => $finance['gmv'],
+                'productSales' => $finance['productSales'],
+                'sellerEarnings' => $finance['sellerEarnings'],
                 'orders' => SellerOrder::query()->count(),
                 'pendingOrders' => $ordersIn($tabs['to_ship']['statuses']),
                 'completedOrders' => $ordersIn([SellerOrderStatus::Completed]),

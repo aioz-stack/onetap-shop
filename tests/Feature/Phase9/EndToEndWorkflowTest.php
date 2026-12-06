@@ -19,6 +19,7 @@ use App\Models\Shop;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Withdrawal;
+use App\Services\Finance\FinanceReportService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SystemSettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -150,7 +151,7 @@ test('the full marketplace workflow keeps orders, stock, cash and money in step'
 
     // Ledger: every peso is accounted for.
     $sum = fn (TransactionType $type) => number_format((float) Transaction::query()->where('type', $type)->sum('amount'), 2, '.', '');
-    expect($sum(TransactionType::SaleEarning))->toBe('943.90')
+    expect($sum(TransactionType::SaleEarning))->toBe('1000.00')   // gross product sales; the admin fee is debited separately
         ->and($sum(TransactionType::Commission))->toBe('0.00')
         ->and($sum(TransactionType::AdminFee))->toBe('56.10')
         ->and($sum(TransactionType::Remittance))->toBe('1059.00')
@@ -183,7 +184,7 @@ test('a refund after completion claws back the earning and restocks', function (
     $adminFee = Transaction::query()->where('type', TransactionType::AdminFee);
     expect((clone $adminFee)->where('direction', 'credit')->sole()->amount)->toBe('14.03')
         ->and((clone $adminFee)->where('direction', 'debit')->sole()->amount)->toBe('14.03')
-        ->and(app(\App\Services\Finance\FinanceReportService::class)->summary()['adminFees'])->toBe('0.00');
+        ->and(app(FinanceReportService::class)->summary()['adminFees'])->toBe('0.00');
 
     $this->actingAs($this->customer)->get('/account/refunds')->assertOk()->assertInertia(fn (Assert $page) => $page->where('refunds.data.0.status', 'refunded'));
 });

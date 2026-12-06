@@ -46,7 +46,7 @@ export default function Show({ order }) {
             <div>
               <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Your earning</p>
               <SellerEarningBreakdown settlement={order.settlement} earningLabel="You earn" />
-              <p className="mt-2 text-xs text-gray-500">The admin fee is deducted from your earning. It is not charged to the customer.</p>
+              <p className="mt-2 text-xs text-gray-500">The admin fee comes out of your earning. It is never charged to the customer.</p>
             </div>
           </div>
         </Card>

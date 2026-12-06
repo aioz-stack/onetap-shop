@@ -77,7 +77,7 @@ test('the income statement summarizes completed orders for the month', function 
             ->has('details.data', 1));
 
     $this->actingAs($this->seller)->withSession(['auth.password_confirmed_at' => time()])->get('/seller/finance/transactions')
-        ->assertInertia(fn (Assert $page) => $page->has('transactions.data', 1)->where('transactions.data.0.type', 'sale_earning'));
+        ->assertInertia(fn (Assert $page) => $page->has('transactions.data', 2)->where('transactions.data.0.type', 'admin_fee')->where('transactions.data.1.type', 'sale_earning'));
 });
 
 test('a seller cannot remove another shop account or one with payout history', function () {

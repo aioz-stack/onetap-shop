@@ -2,6 +2,7 @@
 
 use App\Enums\RefundStatus;
 use App\Enums\SellerOrderStatus;
+use App\Enums\TransactionDirection;
 use App\Enums\TransactionType;
 use App\Models\Commission;
 use App\Models\SellerOrder;
@@ -65,7 +66,9 @@ test('confirming receipt completes the order and posts commission and pending ea
         ->and(Commission::where('seller_order_id', $order->id)->value('amount'))->toBe('0.00')
         ->and(Transaction::where('type', TransactionType::Commission)->exists())->toBeFalse()
         ->and(Transaction::where('type', TransactionType::AdminFee)->value('amount'))->toBe('16.83')
-        ->and(Transaction::where('type', TransactionType::SaleEarning)->value('amount'))->toBe('283.17')
+        ->and(Transaction::where('type', TransactionType::AdminFee)->first()->direction)->toBe(TransactionDirection::Debit)
+        ->and(Transaction::where('type', TransactionType::AdminFee)->value('shop_id'))->toBe($order->shop_id)
+        ->and(Transaction::where('type', TransactionType::SaleEarning)->value('amount'))->toBe('300.00')   // gross sale, then the fee debit
         ->and($balance->pending_balance)->toBe('283.17')
         ->and($balance->total_earned)->toBe('283.17');
 

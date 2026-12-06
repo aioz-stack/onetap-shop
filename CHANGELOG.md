@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### 2026-12-07 — Seller-paid admin fee: lifecycle, ledger and dashboards
+
+**Changed**
+- Completion posting (`EarningsService::postCompletion`) runs once per seller order: the order row is locked and the unique commission row guards repeats. It records the gross sale (credit) and the admin fee (debit), both linked to the order and the shop; only the net is credited to the pending balance. Nothing is posted for pending, processing, shipped, delivered or cancelled orders.
+- Refund approval reverses the admin fee with a matching credit, once per refund.
+- Seller order settlement carries a fee `state`: pending (expected), deducted (completed), waived (cancelled), reversed (refunded/returned).
+- Seller dashboard: gross product sales, admin fees deducted, net earnings, pending earnings, available balance, completed, cancelled and pending orders.
+- Admin dashboard: total admin revenue, gross product sales, admin fees collected, seller earnings, alongside completed/cancelled orders and recent transactions.
+
+**Tests**
+- `SellerAdminFeeLifecycleTest`: single posting on repeated completion, no postings before completion, cancel restores stock and charges nothing, dashboard figures. Full suite: 367 passed.
+
 ### 2026-12-07 — Addresses limited to Tuguegarao City
 
 **Added**

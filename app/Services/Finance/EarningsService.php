@@ -23,11 +23,13 @@ class EarningsService
     public function postCompletion(SellerOrder $order): void
     {
         DB::transaction(function () use ($order) {
-            if (Commission::query()->where('seller_order_id', $order->id)->exists()) {
+            // Lock the order so two simultaneous completions cannot both post; the unique commissions row is the second guard.
+            $order = SellerOrder::query()->lockForUpdate()->with('shop')->findOrFail($order->id);
+
+            // Sales and the admin fee are only finalized for successfully completed orders (never pending, shipped or cancelled).
+            if ($order->status !== SellerOrderStatus::Completed || Commission::query()->where('seller_order_id', $order->id)->exists()) {
                 return;
             }
-
-            $order->loadMissing('shop');
 
             Commission::query()->create([
                 'seller_order_id' => $order->id,
@@ -42,13 +44,6 @@ class EarningsService
                 ]);
             }
 
-            // The admin fee is deducted from the seller's proceeds and is marketplace revenue. Booked once, on completion.
-            if (bccomp((string) $order->admin_fee, '0', 2) > 0) {
-                $this->ledger->record(TransactionType::AdminFee, TransactionDirection::Credit, (string) $order->admin_fee, $order, [
-                    'description' => "Admin fee ({$order->admin_fee_rate}%) on {$order->reference}",
-                ]);
-            }
-
             // Onetap funds platform vouchers: book the cost against marketplace revenue.
             $order->loadMissing('voucher');
 
@@ -58,12 +53,25 @@ class EarningsService
                 ]);
             }
 
-            if (bccomp($order->seller_earning, '0', 2) > 0) {
-                $balance = $this->ledger->creditPending($order->shop, $order->seller_earning);
-                $this->ledger->record(TransactionType::SaleEarning, TransactionDirection::Credit, $order->seller_earning, $order, [
+            // The seller's statement shows the gross sale, then the admin fee deducted from it; only the net is credited.
+            // The rider fee is never part of either: it belongs to logistics.
+            $adminFee = (string) $order->admin_fee;
+            $gross = bcadd((string) $order->seller_earning, $adminFee, 2);
+            $balance = bccomp($order->seller_earning, '0', 2) > 0 ? $this->ledger->creditPending($order->shop, $order->seller_earning) : $this->ledger->balanceFor($order->shop);
+
+            if (bccomp($gross, '0', 2) > 0) {
+                $this->ledger->record(TransactionType::SaleEarning, TransactionDirection::Credit, $gross, $order, [
+                    'shop' => $order->shop,
+                    'description' => "Sale {$order->reference} (pending)",
+                ]);
+            }
+
+            // Admin revenue: deducted from the seller, linked to the order and the shop. Booked once, on completion.
+            if (bccomp($adminFee, '0', 2) > 0) {
+                $this->ledger->record(TransactionType::AdminFee, TransactionDirection::Debit, $adminFee, $order, [
                     'shop' => $order->shop,
                     'balance_after' => $balance->available_balance,
-                    'description' => "Earning from {$order->reference} (pending)",
+                    'description' => "Admin fee ({$order->admin_fee_rate}% of ₱".number_format((float) $order->items_subtotal, 2).") on {$order->reference}",
                 ]);
             }
         });

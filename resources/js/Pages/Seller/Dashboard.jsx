@@ -52,10 +52,14 @@ export default function Dashboard({ shop, stats, chart, toShip, lowStock }) {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total sales" value={formatMoney(stats.totalSales)} icon={icon('chart')} tone="brand" hint={`Completed orders · ${formatMoney(stats.adminFees)} admin fees deducted`} />
-        <StatCard label="Orders" value={formatNumber(stats.orders)} icon={icon('receipt')} tone="orange" hint={`${formatNumber(stats.pendingOrders)} waiting to ship`} />
-        <StatCard label="Products sold" value={formatNumber(stats.productsSold)} icon={icon('box')} tone="success" hint={`${stats.liveProducts} of ${stats.products} products live`} />
-        <StatCard label="Seller balance" value={formatMoney(stats.balance)} icon={icon('wallet')} tone="warning" hint={`${formatMoney(stats.availableBalance)} available · ${formatMoney(stats.pendingBalance)} on hold`} />
+        <StatCard label="Gross product sales" value={formatMoney(stats.totalSales)} icon={icon('chart')} tone="brand" hint="Completed orders, before the admin fee" />
+        <StatCard label="Admin fees deducted" value={formatMoney(stats.adminFees)} icon={icon('receipt')} tone="error" hint="5.61% of product sales on completed orders" />
+        <StatCard label="Net earnings" value={formatMoney(stats.netEarnings)} icon={icon('wallet')} tone="success" hint="Gross sales − admin fees" />
+        <StatCard label="Pending earnings" value={formatMoney(stats.pendingBalance)} icon={icon('wallet')} tone="warning" hint="On hold until the release period ends" />
+        <StatCard label="Available balance" value={formatMoney(stats.availableBalance)} icon={icon('wallet')} tone="brand" hint="Ready to withdraw" />
+        <StatCard label="Completed orders" value={formatNumber(stats.completedOrders)} icon={icon('box')} tone="success" hint={`${formatNumber(stats.orders)} orders in total`} />
+        <StatCard label="Cancelled orders" value={formatNumber(stats.cancelledOrders)} icon={icon('receipt')} tone="error" hint="No fee or earning recorded" />
+        <StatCard label="Pending orders" value={formatNumber(stats.pendingOrders)} icon={icon('receipt')} tone="orange" hint={`${formatNumber(stats.productsSold)} products sold · ${stats.liveProducts} of ${stats.products} live`} />
       </div>
 
       <Card className="mt-6" title="Sales analytics" description="Item sales over the last 30 days, excluding cancelled orders">

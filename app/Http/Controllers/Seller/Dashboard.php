@@ -38,6 +38,9 @@ class Dashboard extends SellerController
             'stats' => [
                 'totalSales' => Money::format($orders()->where('status', SellerOrderStatus::Completed)->sum('items_subtotal')),
                 'adminFees' => Money::format($orders()->where('status', SellerOrderStatus::Completed)->sum('admin_fee')),
+                'netEarnings' => Money::format($orders()->where('status', SellerOrderStatus::Completed)->sum('seller_earning')),
+                'completedOrders' => $orders()->where('status', SellerOrderStatus::Completed)->count(),
+                'cancelledOrders' => $orders()->where('status', SellerOrderStatus::Cancelled)->count(),
                 'orders' => $orders()->count(),
                 'pendingOrders' => $orders()->whereIn('status', SellerOrderStatus::tabs()['to_ship']['statuses'])->count(),
                 'productsSold' => (int) $shop->products()->withTrashed()->sum('sold_count'),

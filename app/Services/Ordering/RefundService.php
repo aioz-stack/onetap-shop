@@ -57,21 +57,21 @@ class RefundService
             // The seller's earning is clawed back net of the admin fee, so the fee booked at completion is reversed once.
             $adminFeeBooked = Transaction::query()
                 ->where('type', TransactionType::AdminFee)
-                ->where('direction', TransactionDirection::Credit)
+                ->where('direction', TransactionDirection::Debit)
                 ->where('reference_type', $order->getMorphClass())
                 ->where('reference_id', $order->id)
                 ->exists();
             $adminFeeReversed = Transaction::query()
                 ->where('type', TransactionType::AdminFee)
-                ->where('direction', TransactionDirection::Debit)
+                ->where('direction', TransactionDirection::Credit)
                 ->where('reference_type', $refund->getMorphClass())
                 ->where('reference_id', $refund->id)
                 ->exists();
 
             if ($adminFeeBooked && ! $adminFeeReversed && bccomp((string) $refund->admin_fee, '0', 2) > 0) {
-                $this->ledger->record(TransactionType::AdminFee, TransactionDirection::Debit, (string) $refund->admin_fee, $refund, [
-                    'user_id' => $refund->user_id,
-                    'description' => "Admin fee reversed on {$order->reference}",
+                $this->ledger->record(TransactionType::AdminFee, TransactionDirection::Credit, (string) $refund->admin_fee, $refund, [
+                    'shop' => $order->shop,
+                    'description' => "Admin fee returned on refunded {$order->reference}",
                 ]);
             }
 

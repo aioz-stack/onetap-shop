@@ -35,7 +35,10 @@ function SalesChart({ chart }) {
 
 export default function Dashboard({ stats, salesChart, recentTransactions, recentActivities }) {
   const cards = [
-    { label: 'Marketplace revenue', value: formatMoney(stats.revenue), icon: icon('wallet'), tone: 'brand', hint: `Commission ${formatMoney(stats.commission)} + admin fees ${formatMoney(stats.adminFees)} · ${formatMoney(stats.gmv)} completed sales` },
+    { label: 'Total admin revenue', value: formatMoney(stats.revenue), icon: icon('wallet'), tone: 'brand', hint: 'Admin fees from completed orders, less platform vouchers' },
+    { label: 'Gross product sales', value: formatMoney(stats.productSales), icon: icon('chart'), tone: 'orange', hint: `Completed orders · ${formatMoney(stats.gmv)} paid incl. rider fees` },
+    { label: 'Admin fees collected', value: formatMoney(stats.adminFees), icon: icon('receipt'), tone: 'success', hint: 'Deducted from sellers' },
+    { label: 'Seller earnings', value: formatMoney(stats.sellerEarnings), icon: icon('store'), tone: 'warning', hint: 'Net of admin fees' },
     { label: 'Total orders', value: formatNumber(stats.orders), icon: icon('receipt'), tone: 'orange' },
     { label: 'Pending orders', value: formatNumber(stats.pendingOrders), icon: icon('clipboard'), tone: 'warning', hint: 'Waiting to ship' },
     { label: 'Completed orders', value: formatNumber(stats.completedOrders), icon: icon('star'), tone: 'success' },

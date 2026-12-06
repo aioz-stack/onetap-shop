@@ -2,6 +2,7 @@
 
 namespace App\Services\Ordering;
 
+use App\Enums\SellerOrderStatus;
 use App\Models\Order;
 use App\Models\SellerOrder;
 use App\Services\Administration\SettingsService;
@@ -131,10 +132,20 @@ class OrderPricingService
     /**
      * The seller's side of a seller order: product total − admin fee − shop-funded voucher (− legacy commission) = earning.
      *
-     * @return array{items_subtotal: string, admin_fee_rate: string, admin_fee: string, seller_discount: string, commission: string, seller_earning: string}
+     * `state` says where the fee stands: `pending` (quoted, deducted only on completion), `deducted` (completed),
+     * `waived` (cancelled: no sale, no fee) or `reversed` (refunded/returned: the sale and the fee were undone).
+     *
+     * @return array{items_subtotal: string, admin_fee_rate: string, admin_fee: string, seller_discount: string, commission: string, seller_earning: string, state: string}
      */
     public function sellerBreakdown(SellerOrder $order): array
     {
+        $state = match ($order->status) {
+            SellerOrderStatus::Completed => 'deducted',
+            SellerOrderStatus::Cancelled => 'waived',
+            SellerOrderStatus::Refunded, SellerOrderStatus::Returned => 'reversed',
+            default => 'pending',
+        };
+
         $commission = Money::format($order->commission_amount);
         $sellerDiscount = bcsub(bcsub(bcsub(Money::format($order->items_subtotal), Money::format($order->admin_fee), 2), $commission, 2), Money::format($order->seller_earning), 2);
 
@@ -145,6 +156,7 @@ class OrderPricingService
             'seller_discount' => $sellerDiscount,
             'commission' => $commission,
             'seller_earning' => Money::format($order->seller_earning),
+            'state' => $state,
         ];
     }
 }

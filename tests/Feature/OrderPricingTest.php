@@ -74,5 +74,6 @@ test('customers never see the admin fee; sellers see it deducted, at the rate th
             'seller_discount' => '0.00',
             'commission' => '0.00',
             'seller_earning' => '283.17',
+            'state' => 'pending',
         ]);
 });

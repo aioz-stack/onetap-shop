@@ -43,11 +43,34 @@ export default function PriceBreakdown({ pricing, itemsLabel = 'Product subtotal
  *
  * @param {{ items_subtotal: string, admin_fee_rate: string, admin_fee: string, seller_discount: string, commission: string, seller_earning: string }} settlement
  */
+const STATE_NOTES = {
+  pending: 'Expected: the admin fee is deducted and the earning credited only when the order is completed.',
+  deducted: 'Completed: the admin fee was deducted and the net earning credited.',
+  waived: 'Cancelled: no sale is recorded and no admin fee is charged.',
+  reversed: 'Refunded: the sale and its admin fee were reversed.',
+};
+
 export function SellerEarningBreakdown({ settlement, earningLabel = 'Seller earns', className = '' }) {
   if (!settlement) return null;
 
   const row = 'flex justify-between gap-3 text-gray-600 dark:text-gray-400';
   const rate = Number(settlement.admin_fee_rate) > 0 ? ` (${Number(settlement.admin_fee_rate).toString()}%)` : '';
+
+  if (settlement.state === 'waived' || settlement.state === 'reversed') {
+    return (
+      <div className={`space-y-2 text-sm ${className}`} data-testid="seller-earning-breakdown">
+        <div className={row}>
+          <span>Admin fee{rate}</span>
+          <span>{formatMoney(0)}</span>
+        </div>
+        <div className="flex justify-between gap-3 border-t border-gray-100 pt-3 font-semibold text-gray-500 dark:border-gray-800">
+          <span>{earningLabel}</span>
+          <span>{formatMoney(0)}</span>
+        </div>
+        <p className="text-xs text-gray-500">{STATE_NOTES[settlement.state]}</p>
+      </div>
+    );
+  }
 
   return (
     <dl className={`space-y-2 text-sm ${className}`} data-testid="seller-earning-breakdown">
@@ -72,9 +95,10 @@ export function SellerEarningBreakdown({ settlement, earningLabel = 'Seller earn
         </div>
       )}
       <div className="flex justify-between gap-3 border-t border-gray-100 pt-3 font-semibold text-brand-700 dark:border-gray-800 dark:text-brand-400">
-        <dt>{earningLabel}</dt>
+        <dt>{settlement.state === 'pending' ? `${earningLabel} (expected)` : earningLabel}</dt>
         <dd>{formatMoney(settlement.seller_earning)}</dd>
       </div>
+      {STATE_NOTES[settlement.state] && <div className="text-xs text-gray-500">{STATE_NOTES[settlement.state]}</div>}
     </dl>
   );
 }
