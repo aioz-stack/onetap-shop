@@ -76,12 +76,14 @@ test('shop settings update the profile, branding and vacation mode', function ()
     Storage::fake('public');
 
     $this->actingAs($this->seller)->put('/seller/shop', ['description' => 'New description', 'pickup_street' => '1 Main', 'pickup_barangay' => 'B', 'pickup_city' => 'Pasig', 'pickup_province' => 'MM', 'pickup_region' => 'NCR', 'pickup_phone' => 'bad'])->assertSessionHasErrors('pickup_phone');
-    $this->actingAs($this->seller)->put('/seller/shop', ['description' => 'New description', 'pickup_street' => '1 Main', 'pickup_barangay' => 'B', 'pickup_city' => 'Pasig', 'pickup_province' => 'MM', 'pickup_region' => 'NCR', 'pickup_phone' => '09181234567'])->assertSessionHasNoErrors();
+    $this->actingAs($this->seller)->put('/seller/shop', ['description' => 'New description', 'pickup_street' => '1 Main', 'pickup_barangay' => 'Bagay', 'pickup_city' => 'Pasig', 'pickup_province' => 'MM', 'pickup_region' => 'NCR', 'pickup_phone' => '09181234567'])->assertSessionHasNoErrors();
+    expect($this->seller->sellerProfile->shop->fresh()->only(['pickup_city', 'pickup_province', 'pickup_region']))->toBe(['pickup_city' => 'Tuguegarao City', 'pickup_province' => 'Cagayan Valley', 'pickup_region' => 'Region II (Cagayan Valley)']);
+    $this->actingAs($this->seller)->put('/seller/shop', ['description' => 'x', 'pickup_street' => '1 Main', 'pickup_barangay' => 'Kapitolyo', 'pickup_phone' => '09181234567'])->assertSessionHasErrors('pickup_barangay');
 
     $this->actingAs($this->seller)->post('/seller/shop/branding', ['logo' => UploadedFile::fake()->image('logo.png', 300, 300), 'template' => 'spotlight', 'accent_color' => '#ff0000', 'announcement' => 'Sale today!'])->assertSessionHasNoErrors();
     $shop = $this->shop->fresh();
     Storage::disk('public')->assertExists($shop->logo);
-    expect($shop->template)->toBe('spotlight')->and($shop->decoration['announcement'])->toBe('Sale today!')->and($shop->pickup_city)->toBe('Pasig');
+    expect($shop->template)->toBe('spotlight')->and($shop->decoration['announcement'])->toBe('Sale today!')->and($shop->pickup_city)->toBe('Tuguegarao City');
 
     $this->get("/shops/{$shop->slug}")->assertInertia(fn (Assert $page) => $page->where('shop.template', 'spotlight')->where('shop.decoration.accent_color', '#ff0000'));
 
@@ -94,7 +96,7 @@ test('the referral page lists customers who joined with the code', function () {
     $code = $this->seller->customerProfile()->firstOrCreate([], ['referral_code' => 'SANTOS01'])->referral_code;
 
     $this->get("/register?ref={$code}")->assertInertia(fn (Assert $page) => $page->where('referralCode', 'SANTOS01'));
-    $this->post('/register', ['name' => 'Friend', 'username' => 'friend1', 'email' => 'f@example.com', 'password' => 'secret123', 'password_confirmation' => 'secret123', 'referral_code' => $code, 'terms' => true]);
+    $this->post('/register', ['name' => 'Friend', 'username' => 'friend1', 'email' => 'f@example.com', 'phone' => '09170000001', 'street' => '1 Bonifacio St.', 'barangay' => 'Tanza', 'password' => 'secret123', 'password_confirmation' => 'secret123', 'referral_code' => $code, 'terms' => true]);
     auth()->logout();
 
     $this->actingAs($this->seller)->get('/seller/referrals')->assertInertia(fn (Assert $page) => $page->where('code', 'SANTOS01')->has('referred', 1)->where('referred.0.name', 'Friend'));

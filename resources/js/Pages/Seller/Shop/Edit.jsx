@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
+import LocationFields, { fixedLocation, missingBarangay } from '../../../Components/store/LocationFields';
 import { Button, Card, Checkbox, FormField, PageHeader, Select, Textarea, TextInput } from '../../../Components/ui';
 import SellerLayout from '../../../Layouts/SellerLayout';
 
@@ -24,14 +25,13 @@ function ImagePicker({ label, current, file, onPick, onRemove, removed, aspect, 
 }
 
 export default function Edit({ shop, categories, templates }) {
+  const { serviceLocation } = usePage().props;
   const profile = useForm({
     description: shop.description ?? '',
     shop_category_id: shop.shop_category_id ?? '',
     pickup_street: shop.pickup_street ?? '',
-    pickup_barangay: shop.pickup_barangay ?? '',
-    pickup_city: shop.pickup_city ?? '',
-    pickup_province: shop.pickup_province ?? '',
-    pickup_region: shop.pickup_region ?? '',
+    pickup_barangay: serviceLocation.barangays.includes(shop.pickup_barangay) ? shop.pickup_barangay : '',
+    ...fixedLocation(serviceLocation, 'pickup_'),
     pickup_phone: shop.pickup_phone ?? '',
   });
   const branding = useForm({ logo: null, banner: null, remove_logo: false, remove_banner: false, template: shop.template ?? 'classic', accent_color: shop.decoration?.accent_color ?? '#0f9d76', announcement: shop.decoration?.announcement ?? '' });
@@ -50,7 +50,7 @@ export default function Edit({ shop, categories, templates }) {
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Shop profile">
-          <form className="grid gap-4 sm:grid-cols-2" noValidate onSubmit={(event) => { event.preventDefault(); profile.put('/seller/shop', { preserveScroll: true }); }}>
+          <form className="grid gap-4 sm:grid-cols-2" noValidate onSubmit={(event) => { event.preventDefault(); profile.clearErrors('pickup_barangay'); if (!missingBarangay(profile, 'pickup_')) profile.put('/seller/shop', { preserveScroll: true }); }}>
             <FormField label="Shop name" className="sm:col-span-2" hint="Contact Onetap support to rename your shop.">{(id) => <TextInput id={id} value={shop.name} disabled />}</FormField>
             <FormField label="Category" error={profile.errors.shop_category_id}>
               {(id) => <Select id={id} value={profile.data.shop_category_id} placeholder="Choose" options={categories.map((category) => ({ value: category.id, label: category.name }))} onChange={(event) => profile.setData('shop_category_id', event.target.value)} />}
@@ -60,10 +60,7 @@ export default function Edit({ shop, categories, templates }) {
               {(id) => <Textarea id={id} rows={3} value={profile.data.description} maxLength={1000} onChange={(event) => profile.setData('description', event.target.value)} />}
             </FormField>
             {field('pickup_street', 'Pickup street', {}, 'sm:col-span-2')}
-            {field('pickup_barangay', 'Barangay')}
-            {field('pickup_city', 'City')}
-            {field('pickup_province', 'Province')}
-            {field('pickup_region', 'Region')}
+            <LocationFields data={profile.data} setData={profile.setData} errors={profile.errors} prefix="pickup_" />
             <div className="sm:col-span-2">
               <Button type="submit" loading={profile.processing} disabled={!profile.isDirty}>Save profile</Button>
             </div>

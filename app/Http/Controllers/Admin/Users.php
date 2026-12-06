@@ -75,7 +75,7 @@ class Users extends Controller
                 'suspended_at' => $user->suspended_at?->toIso8601String(),
                 'suspension_reason' => $user->suspension_reason,
                 'email_verified_at' => $user->email_verified_at?->toIso8601String(),
-                'addresses' => $user->addresses->map->only(['id', 'label', 'recipient_name', 'phone', 'street', 'barangay', 'city', 'province', 'is_default']),
+                'addresses' => $user->addresses->map->only(['id', 'label', 'recipient_name', 'phone', 'street', 'barangay', 'city', 'province', 'region', 'is_default']),
                 'seller' => $user->sellerProfile ? [
                     'id' => $user->sellerProfile->id,
                     'business_name' => $user->sellerProfile->business_name,

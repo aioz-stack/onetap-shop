@@ -110,7 +110,7 @@ test('customers apply to sell from the app', function () {
 
     $application = [
         'business_name' => 'Lola Kakanin', 'business_type' => 'home_based', 'shop_name' => 'Lola Kakanin',
-        'pickup_street' => '1 Rizal St', 'pickup_barangay' => 'Bagong Pag-asa', 'pickup_city' => 'Quezon City', 'pickup_province' => 'Metro Manila', 'pickup_region' => 'NCR', 'pickup_phone' => '09171230000',
+        'pickup_street' => '1 Rizal St', 'pickup_barangay' => 'Linao East', 'pickup_phone' => '09171230000',
     ];
 
     withBearer($this, $this->token)->postJson('/api/v1/customer/seller-application', $application)->assertUnprocessable()->assertJsonValidationErrors('agree');

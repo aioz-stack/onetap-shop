@@ -17,6 +17,9 @@ test('a mobile client can register and receives a token', function () {
         'name' => 'Ana Reyes',
         'username' => 'anareyes',
         'email' => 'ana@example.com',
+        'phone' => '09171234567',
+        'street' => '12 Rizal St.',
+        'barangay' => 'Carig',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'terms' => true,
@@ -34,7 +37,7 @@ test('a mobile client can register and receives a token', function () {
 test('api registration returns json validation errors', function () {
     $this->postJson('/api/v1/auth/register', [])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['name', 'username', 'email', 'password', 'terms']);
+        ->assertJsonValidationErrors(['name', 'username', 'email', 'phone', 'street', 'barangay', 'password', 'terms']);
 });
 
 test('a token issued at login authenticates /me and is revoked on logout', function () {

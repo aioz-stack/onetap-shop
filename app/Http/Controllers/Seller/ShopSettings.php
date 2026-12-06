@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Seller;
 
 use App\Models\ShopCategory;
 use App\Services\Catalog\ShopProfileService;
+use App\Support\ServiceLocation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,7 +31,8 @@ class ShopSettings extends SellerController
 
     public function update(Request $request): RedirectResponse
     {
-        $validated = $request->validate(ShopProfileService::profileRules(), ['pickup_phone.regex' => 'Enter a valid Philippine mobile number.']);
+        $request->merge(ServiceLocation::fixed('pickup_'));
+        $validated = $request->validate(ShopProfileService::profileRules(), ['pickup_phone.regex' => 'Enter a valid Philippine mobile number.'] + ServiceLocation::messages('pickup_'));
         $this->profiles->updateProfile($this->shop($request), $validated);
 
         return back()->with('success', 'Shop profile saved.');

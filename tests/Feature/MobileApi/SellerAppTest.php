@@ -37,7 +37,7 @@ test('sellers manage their shop profile, branding and vacation mode', function (
 
     withBearer($this, $this->token)->putJson('/api/v1/seller/shop', ['description' => 'Fresh bread daily', 'pickup_street' => '45 Rizal', 'pickup_barangay' => 'X', 'pickup_city' => 'Quezon City', 'pickup_province' => 'MM', 'pickup_region' => 'NCR', 'pickup_phone' => '0917'])
         ->assertUnprocessable()->assertJsonValidationErrors('pickup_phone');
-    withBearer($this, $this->token)->putJson('/api/v1/seller/shop', ['description' => 'Fresh bread daily', 'pickup_street' => '45 Rizal', 'pickup_barangay' => 'X', 'pickup_city' => 'Quezon City', 'pickup_province' => 'MM', 'pickup_region' => 'NCR', 'pickup_phone' => '09181234567'])
+    withBearer($this, $this->token)->putJson('/api/v1/seller/shop', ['description' => 'Fresh bread daily', 'pickup_street' => '45 Rizal', 'pickup_barangay' => 'Centro 5', 'pickup_phone' => '09181234567'])
         ->assertOk()->assertJsonPath('data.description', 'Fresh bread daily');
 
     withBearer($this, $this->token)->post('/api/v1/seller/shop/branding', ['logo' => UploadedFile::fake()->image('logo.png', 300, 300), 'template' => 'spotlight', 'accent_color' => '#123456'], ['Accept' => 'application/json'])

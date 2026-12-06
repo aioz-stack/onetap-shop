@@ -18,6 +18,7 @@ use App\Models\VerificationDocument;
 use App\Models\Withdrawal;
 use App\Services\Administration\SettingsService;
 use App\Services\Communication\ChatService;
+use App\Support\ServiceLocation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
@@ -49,6 +50,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user()?->loadMissing('roles');
 
         return array_merge(parent::share($request), [
+            'serviceLocation' => fn () => ServiceLocation::toArray(),
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,

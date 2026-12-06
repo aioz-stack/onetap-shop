@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
+import { formatAddress } from '../../../Components/store/AddressForm';
 import { Avatar } from '../../../Components/UserMenu';
 import { Badge, Button, Card, EmptyState, PageHeader, StatusBadge } from '../../../Components/ui';
 import AdminLayout from '../../../Layouts/AdminLayout';
@@ -125,7 +126,7 @@ export default function Show({ user, isSelf }) {
                   <p className="mt-1 text-gray-600 dark:text-gray-400">
                     {address.recipient_name} · {address.phone}
                   </p>
-                  <p className="text-gray-600 dark:text-gray-400">{[address.street, address.barangay, address.city, address.province].filter(Boolean).join(', ')}</p>
+                  <p className="text-gray-600 dark:text-gray-400">{formatAddress(address)}</p>
                 </li>
               ))}
             </ul>

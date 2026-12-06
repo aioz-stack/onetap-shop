@@ -76,7 +76,7 @@ test('uploads reject scripts disguised as documents or images', function () {
 
 test('registration cannot grant itself a role or status', function () {
     $this->post('/register', [
-        'name' => 'Sneaky', 'username' => 'sneaky', 'email' => 'sneaky@example.test', 'phone' => '09171112222',
+        'name' => 'Sneaky', 'username' => 'sneaky', 'email' => 'sneaky@example.test', 'phone' => '09171112222', 'street' => '1 Luna St.', 'barangay' => 'Pengue',
         'password' => 'secret123', 'password_confirmation' => 'secret123', 'terms' => true,
         'role' => 'admin', 'roles' => ['admin'], 'status' => 'active', 'is_admin' => 1,
     ])->assertRedirect('/');

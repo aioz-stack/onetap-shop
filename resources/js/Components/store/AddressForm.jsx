@@ -1,26 +1,35 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { Button, Checkbox, FormField, Modal, TextInput } from '../ui';
+import LocationFields, { fixedLocation, missingBarangay } from './LocationFields';
 
 /**
  * Add or edit a delivery address in a modal. `returnTo` sends the user back to checkout after saving.
  */
 export default function AddressForm({ address, onClose, returnTo }) {
   const editing = Boolean(address?.id);
-  const { data, setData, post, put, processing, errors } = useForm({
+  const { serviceLocation } = usePage().props;
+  // Older addresses outside Tuguegarao City start with no barangay so the customer must pick one.
+  const knownBarangay = serviceLocation.barangays.includes(address?.barangay) ? address.barangay : '';
+  const form = useForm({
     label: address?.label ?? 'Home',
     recipient_name: address?.recipient_name ?? '',
     phone: address?.phone ?? '',
     street: address?.street ?? '',
-    barangay: address?.barangay ?? '',
-    city: address?.city ?? '',
-    province: address?.province ?? 'Metro Manila',
-    region: address?.region ?? 'NCR',
+    barangay: knownBarangay,
+    ...fixedLocation(serviceLocation),
     postal_code: address?.postal_code ?? '',
     is_default: address?.is_default ?? false,
   });
+  const { data, setData, post, put, processing, errors } = form;
 
   const submit = (event) => {
     event.preventDefault();
+    form.clearErrors('barangay');
+
+    if (missingBarangay(form)) {
+      return;
+    }
+
     const options = { preserveScroll: true, onSuccess: onClose };
     editing ? put(`/account/addresses/${address.id}`, options) : post(`/account/addresses${returnTo ? `?return=${returnTo}` : ''}`, options);
   };
@@ -52,10 +61,7 @@ export default function AddressForm({ address, onClose, returnTo }) {
         {field('recipient_name', 'Recipient name', { autoComplete: 'name' })}
         {field('phone', 'Mobile number', { type: 'tel', autoComplete: 'tel', placeholder: '09171234567' })}
         {field('street', 'House no., street, building', { autoComplete: 'address-line1' }, true, 'sm:col-span-2')}
-        {field('barangay', 'Barangay')}
-        {field('city', 'City / municipality', { autoComplete: 'address-level2' })}
-        {field('province', 'Province', { autoComplete: 'address-level1' })}
-        {field('region', 'Region')}
+        <LocationFields data={data} setData={setData} errors={errors} />
         {field('postal_code', 'Postal code', { inputMode: 'numeric', autoComplete: 'postal-code' }, false)}
         {field('label', 'Label', { placeholder: 'Home, Office…' }, false)}
         <div className="sm:col-span-2">
@@ -64,6 +70,13 @@ export default function AddressForm({ address, onClose, returnTo }) {
       </form>
     </Modal>
   );
+}
+
+/**
+ * One-line address in the same order everywhere: street, barangay, city, province, region.
+ */
+export function formatAddress(address, prefix = '') {
+  return ['street', 'barangay', 'city', 'province', 'region'].map((key) => address?.[`${prefix}${key}`]).filter(Boolean).join(', ');
 }
 
 export function AddressText({ address }) {
@@ -75,7 +88,7 @@ export function AddressText({ address }) {
     <span>
       <span className="font-medium text-gray-800 dark:text-white/90">{address.recipient_name}</span>
       <span className="text-gray-500"> · {address.phone}</span>
-      <span className="block text-gray-600 dark:text-gray-400">{[address.street, address.barangay, address.city, address.province].filter(Boolean).join(', ')}</span>
+      <span className="block text-gray-600 dark:text-gray-400">{formatAddress(address)}</span>
     </span>
   );
 }

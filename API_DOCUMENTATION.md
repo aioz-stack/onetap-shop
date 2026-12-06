@@ -101,13 +101,13 @@ seconds; refresh the chat list (`GET /chats`) when the app comes to the foregrou
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | /config | `name, currency, support_email, support_phone, tagline, primary_color, cod_max_amount, default_delivery_fee, free_shipping_threshold, payment_methods[{code,label,available}], apps[], password_reset_code_minutes` |
+| GET | /config | `name, currency, support_email, support_phone, tagline, primary_color, cod_max_amount, default_delivery_fee, free_shipping_threshold, payment_methods[{code,label,available}], service_location{region, province, city, barangays[49]}, apps[], password_reset_code_minutes`. Build every address form from `service_location`: region/province/city are fixed (the server overwrites them), barangay must be one of the list |
 
 ### Authentication
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| POST | /auth/register | — | Customer sign-up: `name, username, email, phone?, password, password_confirmation, referral_code?, terms: true, device_name?` → `201 { data: Profile, token }` |
+| POST | /auth/register | — | Customer sign-up: `name, username, email, phone, street, barangay (Tuguegarao City list), postal_code?, password, password_confirmation, referral_code?, terms: true, device_name?`. Creates the default delivery address → `201 { data: Profile, token }` |
 | POST | /auth/login | — | `login, password, app?, device_name?` (see flow above) |
 | GET | /auth/me | Bearer | `{ data: Profile }` |
 | POST | /auth/logout | Bearer | Revokes this token |

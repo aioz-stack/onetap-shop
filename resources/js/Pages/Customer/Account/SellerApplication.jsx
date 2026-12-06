@@ -1,4 +1,5 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
+import LocationFields, { fixedLocation, missingBarangay } from '../../../Components/store/LocationFields';
 import { Button, Card, Checkbox, FormField, Select, StatusBadge, Textarea, TextInput } from '../../../Components/ui';
 import AccountLayout from '../../../Layouts/AccountLayout';
 
@@ -11,6 +12,7 @@ const businessTypes = [
 ];
 
 export default function SellerApplication({ application, shopCategories }) {
+  const { serviceLocation } = usePage().props;
   const status = application?.status;
   const locked = status === 'pending' || status === 'approved' || status === 'suspended';
   const shop = application?.shop ?? {};
@@ -22,10 +24,8 @@ export default function SellerApplication({ application, shopCategories }) {
     shop_category_id: shop.shop_category_id ?? '',
     description: shop.description ?? '',
     pickup_street: shop.pickup_street ?? '',
-    pickup_barangay: shop.pickup_barangay ?? '',
-    pickup_city: shop.pickup_city ?? '',
-    pickup_province: shop.pickup_province ?? 'Metro Manila',
-    pickup_region: shop.pickup_region ?? 'NCR',
+    pickup_barangay: serviceLocation.barangays.includes(shop.pickup_barangay) ? shop.pickup_barangay : '',
+    ...fixedLocation(serviceLocation, 'pickup_'),
     pickup_phone: shop.pickup_phone ?? '',
     agree: false,
   });
@@ -55,7 +55,8 @@ export default function SellerApplication({ application, shopCategories }) {
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          form.post('/account/sell', { preserveScroll: true });
+          form.clearErrors('pickup_barangay');
+          if (!missingBarangay(form, 'pickup_')) form.post('/account/sell', { preserveScroll: true });
         }}
         className="space-y-5"
       >
@@ -84,10 +85,7 @@ export default function SellerApplication({ application, shopCategories }) {
         <Card title="Pickup address" description="Where riders collect your parcels.">
           <div className="grid gap-4 sm:grid-cols-2">
             {field('pickup_street', 'House no., street, building', {}, true, 'sm:col-span-2')}
-            {field('pickup_barangay', 'Barangay')}
-            {field('pickup_city', 'City / municipality')}
-            {field('pickup_province', 'Province')}
-            {field('pickup_region', 'Region')}
+            <LocationFields data={form.data} setData={form.setData} errors={form.errors} prefix="pickup_" disabled={locked} />
             {field('pickup_phone', 'Pickup contact number', { type: 'tel', placeholder: '09171234567' })}
           </div>
         </Card>

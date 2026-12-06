@@ -23,7 +23,7 @@ beforeEach(function () {
 
 function addressData(array $overrides = []): array
 {
-    return array_merge(['recipient_name' => 'Juan', 'phone' => '09171234567', 'region' => 'NCR', 'province' => 'Metro Manila', 'city' => 'Pasig', 'barangay' => 'Kapitolyo', 'street' => '5 Elm St'], $overrides);
+    return array_merge(['recipient_name' => 'Juan', 'phone' => '09171234567', 'barangay' => 'Caggay', 'street' => '5 Elm St'], $overrides);
 }
 
 test('every account page renders', function (string $path, string $component) {
@@ -73,6 +73,9 @@ test('addresses keep exactly one default', function () {
 
     $this->actingAs(User::factory()->customer()->create())->delete("/account/addresses/{$home->id}")->assertNotFound();
     $this->actingAs($this->customer)->post('/account/addresses', addressData(['phone' => '123']))->assertSessionHasErrors('phone');
+    $this->actingAs($this->customer)->post('/account/addresses', addressData(['barangay' => '']))->assertSessionHasErrors('barangay');
+    $this->actingAs($this->customer)->post('/account/addresses', addressData(['barangay' => 'Kapitolyo']))->assertSessionHasErrors('barangay');
+    expect($home->fresh()->only(['city', 'province', 'region']))->toBe(['city' => 'Tuguegarao City', 'province' => 'Cagayan Valley', 'region' => 'Region II (Cagayan Valley)']);
 });
 
 test('changing the password requires the current one and signs out other sessions', function () {
@@ -103,7 +106,7 @@ test('customers can apply to sell, and approval opens the pending shop', functio
     $this->seed(CategorySeeder::class);
     $application = [
         'business_name' => 'Nena Store', 'business_type' => 'home_based', 'shop_name' => 'Aling Nena', 'pickup_street' => '1 Main',
-        'pickup_barangay' => 'San Roque', 'pickup_city' => 'Marikina', 'pickup_province' => 'Metro Manila', 'pickup_region' => 'NCR', 'pickup_phone' => '09181234567', 'agree' => true,
+        'pickup_barangay' => 'San Gabriel', 'pickup_phone' => '09181234567', 'agree' => true,
     ];
 
     $this->actingAs($this->customer)->post('/account/sell', ['agree' => false] + $application)->assertSessionHasErrors('agree');

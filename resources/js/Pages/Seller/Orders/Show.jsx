@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
+import { formatAddress } from '../../../Components/store/AddressForm';
 import PriceBreakdown from '../../../Components/store/PriceBreakdown';
 import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
 import SellerLayout from '../../../Layouts/SellerLayout';
@@ -53,7 +54,7 @@ export default function Show({ order }) {
               columns={1}
               items={[
                 { label: 'Recipient', value: order.address ? `${order.address.recipient_name} · ${order.address.phone}` : '—' },
-                { label: 'Address', value: order.address ? [order.address.street, order.address.barangay, order.address.city, order.address.province].filter(Boolean).join(', ') : '—' },
+                { label: 'Address', value: order.address ? formatAddress(order.address) : '—' },
                 order.notes && { label: 'Customer note', value: order.notes },
               ]}
             />

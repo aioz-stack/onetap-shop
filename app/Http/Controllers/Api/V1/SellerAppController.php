@@ -25,6 +25,7 @@ use App\Services\Finance\SellerFinanceService;
 use App\Services\Finance\WithdrawalService;
 use App\Services\Marketing\VoucherService;
 use App\Support\Money;
+use App\Support\ServiceLocation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -57,7 +58,8 @@ class SellerAppController extends Controller
 
     public function updateShop(Request $request): JsonResponse
     {
-        $validated = $request->validate(ShopProfileService::profileRules(), ['pickup_phone.regex' => 'Enter a valid Philippine mobile number.']);
+        $request->merge(ServiceLocation::fixed('pickup_'));
+        $validated = $request->validate(ShopProfileService::profileRules(), ['pickup_phone.regex' => 'Enter a valid Philippine mobile number.'] + ServiceLocation::messages('pickup_'));
         $shop = $this->profiles->updateProfile($this->currentShop($request), $validated);
 
         return response()->json(['data' => $this->profiles->present($shop)]);

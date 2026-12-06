@@ -4,6 +4,7 @@ namespace App\Services\Catalog;
 
 use App\Models\Shop;
 use App\Services\Administration\AuditLogger;
+use App\Support\ServiceLocation;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -26,10 +27,7 @@ class ShopProfileService
             'description' => ['nullable', 'string', 'max:1000'],
             'shop_category_id' => ['nullable', 'exists:shop_categories,id'],
             'pickup_street' => ['required', 'string', 'max:255'],
-            'pickup_barangay' => ['required', 'string', 'max:100'],
-            'pickup_city' => ['required', 'string', 'max:100'],
-            'pickup_province' => ['required', 'string', 'max:100'],
-            'pickup_region' => ['required', 'string', 'max:100'],
+            ...ServiceLocation::rules('pickup_'),
             'pickup_phone' => ['required', 'string', 'regex:/^(\+63|0)9\d{9}$/'],
         ];
     }

@@ -1,21 +1,34 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AuthShell from '../../Components/AuthShell';
+import LocationFields, { fixedLocation, missingBarangay } from '../../Components/store/LocationFields';
 import { Button, Checkbox, FormField, PasswordInput, TextInput } from '../../Components/ui';
 
 export default function Register({ referralCode }) {
-  const { data, setData, post, processing, errors, reset } = useForm({
+  const { serviceLocation } = usePage().props;
+  const form = useForm({
     name: '',
     username: '',
     email: '',
     phone: '',
+    street: '',
+    barangay: '',
+    postal_code: '',
+    ...fixedLocation(serviceLocation),
     password: '',
     password_confirmation: '',
     referral_code: referralCode ?? '',
     terms: false,
   });
+  const { data, setData, post, processing, errors, reset } = form;
 
   const submit = (event) => {
     event.preventDefault();
+    form.clearErrors('barangay');
+
+    if (missingBarangay(form)) {
+      return;
+    }
+
     post('/register', { onFinish: () => reset('password', 'password_confirmation') });
   };
 
@@ -55,10 +68,20 @@ export default function Register({ referralCode }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           {field('username', 'Username', { autoComplete: 'username', placeholder: 'juandc' })}
-          {field('phone', 'Mobile number', { type: 'tel', autoComplete: 'tel', placeholder: '09171234567' }, false)}
+          {field('phone', 'Mobile number', { type: 'tel', autoComplete: 'tel', placeholder: '09171234567' })}
         </div>
 
         {field('email', 'Email', { type: 'email', autoComplete: 'email', placeholder: 'you@example.com' })}
+
+        <fieldset className="space-y-4 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+          <legend className="px-1 text-sm font-medium text-gray-700 dark:text-gray-300">Delivery address</legend>
+          <p className="text-xs text-gray-500">Onetap currently delivers within {serviceLocation.city} only.</p>
+          {field('street', 'House no., street, purok', { autoComplete: 'address-line1', placeholder: 'e.g. 12 Rizal St., Purok 3' })}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <LocationFields data={data} setData={setData} errors={errors} className="sm:col-span-2" />
+            {field('postal_code', 'Postal code', { inputMode: 'numeric', autoComplete: 'postal-code', placeholder: '3500' }, false)}
+          </div>
+        </fieldset>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Password" error={errors.password} required hint="At least 8 characters with letters and numbers.">

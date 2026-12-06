@@ -7,6 +7,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -22,6 +23,8 @@ function validRegistration(array $overrides = []): array
         'username' => 'anareyes',
         'email' => 'ana@example.com',
         'phone' => '09171234567',
+        'street' => '12 Rizal St.',
+        'barangay' => 'Centro 1',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'terms' => true,
@@ -39,6 +42,40 @@ test('a visitor can register as a customer', function () {
         ->and($user->customerProfile)->not->toBeNull()
         ->and($user->cart)->not->toBeNull()
         ->and(AuditLog::where('action', 'auth.registered')->where('user_id', $user->id)->exists())->toBeTrue();
+
+    $address = $user->addresses()->sole();
+    expect($address->only(['recipient_name', 'phone', 'street', 'barangay', 'city', 'province', 'region', 'is_default']))->toBe([
+        'recipient_name' => 'Ana Reyes',
+        'phone' => '09171234567',
+        'street' => '12 Rizal St.',
+        'barangay' => 'Centro 1',
+        'city' => 'Tuguegarao City',
+        'province' => 'Cagayan Valley',
+        'region' => 'Region II (Cagayan Valley)',
+        'is_default' => true,
+    ]);
+});
+
+test('registration requires a Tuguegarao City barangay and ignores other locations', function () {
+    $this->post('/register', validRegistration(['barangay' => '']))->assertSessionHasErrors(['barangay' => 'Select your barangay.']);
+    $this->post('/register', validRegistration(['barangay' => 'Bagong Pag-asa']))->assertSessionHasErrors('barangay');
+    $this->post('/register', validRegistration(['street' => '']))->assertSessionHasErrors('street');
+    expect(User::where('email', 'ana@example.com')->exists())->toBeFalse();
+
+    // Region, province and city cannot be overridden by the client.
+    $this->post('/register', validRegistration(['city' => 'Quezon City', 'province' => 'Metro Manila', 'region' => 'NCR', 'barangay' => 'ugac sur']))->assertSessionHasErrors('barangay');
+    $this->post('/register', validRegistration(['city' => 'Quezon City', 'province' => 'Metro Manila', 'region' => 'NCR', 'barangay' => 'Ugac Sur']))->assertRedirect('/');
+
+    expect(User::where('email', 'ana@example.com')->first()->addresses()->sole()->only(['region', 'province', 'city', 'barangay']))->toBe([
+        'region' => 'Region II (Cagayan Valley)', 'province' => 'Cagayan Valley', 'city' => 'Tuguegarao City', 'barangay' => 'Ugac Sur',
+    ]);
+});
+
+test('the register page receives the 49 barangays', function () {
+    $this->get('/register')->assertInertia(fn (Assert $page) => $page
+        ->where('serviceLocation.city', 'Tuguegarao City')
+        ->has('serviceLocation.barangays', 49)
+        ->where('serviceLocation.barangays.0', 'Annafunan East'));
 });
 
 test('registration validates input', function () {

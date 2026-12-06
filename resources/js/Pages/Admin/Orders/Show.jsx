@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import ActionButton from '../../../Components/admin/ActionButton';
 import DetailList from '../../../Components/admin/DetailList';
+import { formatAddress } from '../../../Components/store/AddressForm';
 import PriceBreakdown from '../../../Components/store/PriceBreakdown';
 import { Card, DataTable, PageHeader, StatusBadge } from '../../../Components/ui';
 import AdminLayout from '../../../Layouts/AdminLayout';
@@ -63,7 +64,7 @@ export default function Show({ order }) {
               items={[
                 { label: 'Name', value: order.customer ? <Link className="text-brand-600 hover:underline" href={`/admin/users/${order.customer.id}`}>{order.customer.name}</Link> : '—' },
                 { label: 'Contact', value: [order.customer?.email, order.customer?.phone].filter(Boolean).join(' · ') },
-                { label: 'Deliver to', value: order.address ? `${order.address.recipient_name}, ${order.address.phone} — ${[order.address.street, order.address.barangay, order.address.city, order.address.province].filter(Boolean).join(', ')}` : '—' },
+                { label: 'Deliver to', value: order.address ? `${order.address.recipient_name}, ${order.address.phone} — ${formatAddress(order.address)}` : '—' },
               ]}
             />
           </Card>

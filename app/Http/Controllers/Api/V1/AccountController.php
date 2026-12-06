@@ -11,6 +11,7 @@ use App\Services\Administration\SettingsService;
 use App\Services\Identity\AccountDeletionService;
 use App\Services\Identity\AccountService;
 use App\Services\Identity\PasswordResetService;
+use App\Support\ServiceLocation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,8 @@ class AccountController extends Controller
             'cod_max_amount' => $public['payment']['cod_max_amount'] ?? null,
             'default_delivery_fee' => $public['shipping']['default_delivery_fee'] ?? null,
             'free_shipping_threshold' => $public['shipping']['free_shipping_threshold'] ?? null,
+            // Address fields: region, province and city are fixed; barangay is picked from this list.
+            'service_location' => ServiceLocation::toArray(),
             'payment_methods' => [
                 ['code' => 'cod', 'label' => 'Cash on Delivery', 'available' => (bool) ($public['payment']['cod_enabled'] ?? true)],
                 ['code' => 'gcash', 'label' => 'GCash', 'available' => false],
@@ -197,6 +200,7 @@ class AccountController extends Controller
 
     public function applyToSell(Request $request): JsonResponse
     {
+        $request->merge(ServiceLocation::fixed('pickup_'));
         $validated = $request->validate(Security::sellerApplicationRules(), Security::sellerApplicationMessages());
         $profile = $this->accounts->applyToSell($request->user(), $validated);
 

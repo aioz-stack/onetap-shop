@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### 2026-12-07 — Addresses limited to Tuguegarao City
+
+**Added**
+- `App\Support\ServiceLocation`: the one source for the service area — Region II (Cagayan Valley), province Cagayan Valley, Tuguegarao City and its 49 barangays. Shared with every page (`serviceLocation`) and the API (`/config.service_location`).
+- Registration asks for a delivery address (house no./street/purok, barangay dropdown with "Select Barangay", optional postal code) and saves it as the default address. Mobile number is now required at sign-up (it is the address's contact number).
+- `LocationFields` component (barangay dropdown + read-only city, province, region) used by sign-up, the address book, the seller application and shop settings.
+
+**Changed**
+- Customer addresses (web and API) and shop pickup addresses only accept a listed barangay; region, province and city are always set by the server, whatever the client sends.
+- Addresses are shown in one format: street, barangay, city, province, region.
+- Existing addresses outside Tuguegarao are kept as they are; editing one requires picking a Tuguegarao barangay.
+
 ### 2026-12-07 — Standard pricing: 5.61% customer admin fee
 
 **Added**

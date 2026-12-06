@@ -6,6 +6,7 @@ use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ShopCategory;
 use App\Services\Identity\AccountService;
+use App\Support\ServiceLocation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -111,6 +112,7 @@ class Security extends Controller
 
     public function applyToSell(Request $request): RedirectResponse
     {
+        $request->merge(ServiceLocation::fixed('pickup_'));
         $validated = $request->validate(self::sellerApplicationRules(), self::sellerApplicationMessages());
 
         $this->accounts->applyToSell($request->user(), $validated);
@@ -133,10 +135,7 @@ class Security extends Controller
             'shop_category_id' => ['nullable', 'exists:shop_categories,id'],
             'description' => ['nullable', 'string', 'max:1000'],
             'pickup_street' => ['required', 'string', 'max:255'],
-            'pickup_barangay' => ['required', 'string', 'max:100'],
-            'pickup_city' => ['required', 'string', 'max:100'],
-            'pickup_province' => ['required', 'string', 'max:100'],
-            'pickup_region' => ['required', 'string', 'max:100'],
+            ...ServiceLocation::rules('pickup_'),
             'pickup_phone' => ['required', 'string', 'regex:/^(\+63|0)9\d{9}$/'],
             'agree' => ['accepted'],
         ];
@@ -147,6 +146,6 @@ class Security extends Controller
      */
     public static function sellerApplicationMessages(): array
     {
-        return ['pickup_phone.regex' => 'Enter a valid Philippine mobile number.', 'agree.accepted' => 'Please accept the seller policies.'];
+        return ['pickup_phone.regex' => 'Enter a valid Philippine mobile number.', 'agree.accepted' => 'Please accept the seller policies.'] + ServiceLocation::messages('pickup_');
     }
 }
