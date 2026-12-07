@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\SellerAppController;
 use App\Http\Controllers\Api\V1\SellerController;
 use App\Http\Controllers\Api\V1\ShoppingController;
 use App\Http\Controllers\NotificationsController;
+use App\Http\Controllers\ChatController as Messaging;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -67,6 +68,19 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::get('chats/{conversation}', [ChatController::class, 'show'])->name('chats.show');
         Route::post('chats/{conversation}/messages', [ChatController::class, 'send'])->middleware('throttle:30,1')->name('chats.send');
         Route::post('chats/{conversation}/read', [ChatController::class, 'markRead'])->name('chats.read');
+        Route::get('chats/messages/{message}/attachment', [Messaging::class, 'attachment'])->name('chats.attachment');
+
+        // Unified messaging (same endpoints as the web chat widget): inboxes customer, shop, support (seller ↔ admin) and admin.
+        Route::prefix('messaging')->name('messaging.')->group(function () {
+            Route::get('summary', [Messaging::class, 'summary'])->middleware('throttle:chat-sync')->name('summary');
+            Route::get('inbox/{inbox}', [Messaging::class, 'index'])->whereIn('inbox', ['customer', 'shop', 'support', 'admin'])->middleware('throttle:chat-sync')->name('inbox');
+            Route::post('shops', [Messaging::class, 'startWithShop'])->middleware('throttle:chat-start')->name('shops.start');
+            Route::post('support', [Messaging::class, 'startSupport'])->middleware('throttle:chat-start')->name('support.start');
+            Route::get('conversations/{conversation}', [Messaging::class, 'show'])->middleware('throttle:chat-sync')->name('conversations.show');
+            Route::post('conversations/{conversation}/messages', [Messaging::class, 'send'])->middleware('throttle:chat-send')->name('conversations.send');
+            Route::post('conversations/{conversation}/read', [Messaging::class, 'markRead'])->middleware('throttle:chat-sync')->name('conversations.read');
+            Route::patch('conversations/{conversation}/status', [Messaging::class, 'status'])->middleware('throttle:chat-sync')->name('conversations.status');
+        });
     });
 
     // ------------------------------------------------------------------ customer app

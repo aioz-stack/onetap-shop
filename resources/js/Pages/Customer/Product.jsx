@@ -6,6 +6,7 @@ import { ShopLogo } from '../../Components/store/ShopCard';
 import Stars from '../../Components/store/Stars';
 import { Button, Card, EmptyState } from '../../Components/ui';
 import CustomerLayout from '../../Layouts/CustomerLayout';
+import { openChat } from '../../lib/chat';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
 
 function Gallery({ images, name }) {
@@ -96,8 +97,7 @@ function Reviews({ product, reviews }) {
  * The seller's shop, shown above the product details: who sells this, how they're doing,
  * and quick ways to chat with them or browse the rest of their shop.
  */
-function ShopInfo({ shop, stats, canChat, isOwnShop, signedIn }) {
-  const [opening, setOpening] = useState(false);
+function ShopInfo({ shop, productId, stats, canChat, isOwnShop, signedIn }) {
   const chat = () => {
     if (!signedIn) {
       router.visit('/login');
@@ -105,7 +105,8 @@ function ShopInfo({ shop, stats, canChat, isOwnShop, signedIn }) {
       return;
     }
 
-    router.post(`/account/chat/shops/${shop.id}`, {}, { onStart: () => setOpening(true), onFinish: () => setOpening(false) });
+    // Opens the floating chat with this shop, about this product.
+    openChat({ inbox: 'customer', shopId: shop.id, productId });
   };
   const figures = [
     { label: 'Products', value: formatNumber(stats.products) },
@@ -129,8 +130,8 @@ function ShopInfo({ shop, stats, canChat, isOwnShop, signedIn }) {
             {shop.vacation_mode && <p className="mt-0.5 text-xs font-medium text-warning-600 dark:text-orange-400">On vacation</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               {canChat && (
-                <Button size="sm" loading={opening} onClick={chat}>
-                  Chat seller
+                <Button size="sm" onClick={chat}>
+                  Chat with seller
                 </Button>
               )}
               <Button size="sm" variant="secondary" href={`/shops/${shop.slug}`}>
@@ -286,7 +287,7 @@ export default function Product({ product, reviews, related, shopStats, isOwnSho
         </div>
       </div>
 
-      <ShopInfo shop={product.shop} stats={shopStats} canChat={!isOwnShop && (!auth?.user || isCustomer)} isOwnShop={isOwnShop} signedIn={Boolean(auth?.user)} />
+      <ShopInfo shop={product.shop} productId={product.id} stats={shopStats} canChat={!isOwnShop && (!auth?.user || isCustomer)} isOwnShop={isOwnShop} signedIn={Boolean(auth?.user)} />
 
       {product.description && (
         <Card title="Product details" className="mt-8">

@@ -4,6 +4,7 @@ import AppIcon from '../Components/AppIcon';
 import ThemeToggle from '../Components/ThemeToggle';
 import UserMenu from '../Components/UserMenu';
 import Toast from '../Components/ui/Toast';
+import ChatDock from '../Components/chat/ChatDock';
 
 function SearchBar({ className = '' }) {
   const { url } = usePage();
@@ -64,6 +65,16 @@ export default function CustomerLayout({ children }) {
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 dark:bg-gray-950">
       <Toast />
+      {isCustomer ? (
+        <ChatDock inboxes={['customer']} initialCounts={{ customer: counts?.messages ?? 0 }} sharedProp="counts" />
+      ) : (
+        !user && (
+          <Link href="/login" className="fixed bottom-4 right-4 z-[99996] flex h-12 items-center gap-2 rounded-full bg-brand-500 px-3.5 text-white shadow-theme-lg hover:bg-brand-600 sm:bottom-5 sm:right-5 sm:px-4" aria-label="Chat with Seller (log in first)" title="Log in to chat with sellers">
+            <AppIcon name="chat" className="h-5 w-5" strokeWidth={2} />
+            <span className="hidden text-sm font-semibold sm:inline">Chat with Seller</span>
+          </Link>
+        )
+      )}
 
       <div className="bg-brand-700 text-xs text-brand-50">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5">
@@ -198,7 +209,7 @@ export default function CustomerLayout({ children }) {
             </ul>
           </div>
         </div>
-        <p className="border-t border-gray-100 py-4 text-center text-xs text-gray-400 dark:border-gray-800">
+        <p className="border-t border-gray-100 pb-20 pt-4 text-center text-xs text-gray-400 sm:pb-4 dark:border-gray-800">
           © {new Date().getFullYear()} {marketplace?.name ?? 'Onetap Marketplace'}
         </p>
       </footer>

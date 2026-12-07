@@ -27,7 +27,7 @@ class CustomerService extends SellerController
         $user = $request->user();
 
         if ($conversation) {
-            abort_unless($conversation->shop_id === $shop->id, 404);
+            abort_unless($conversation->shop_id === $shop->id && $conversation->type === Conversation::CUSTOMER_SHOP, 404);
             $this->chat->markRead($conversation, $user);
         }
 
@@ -63,7 +63,7 @@ class CustomerService extends SellerController
 
     public function send(Request $request, Conversation $conversation): RedirectResponse
     {
-        abort_unless($conversation->shop_id === $this->shop($request)->id, 404);
+        abort_unless($conversation->shop_id === $this->shop($request)->id && $conversation->type === Conversation::CUSTOMER_SHOP, 404);
         $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);
         $this->chat->send($conversation, $request->user(), $validated['body']);
 

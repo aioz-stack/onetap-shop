@@ -5,6 +5,7 @@ import { ShopLogo } from '../../Components/store/ShopCard';
 import Stars from '../../Components/store/Stars';
 import { Button, EmptyState, Select, TextInput } from '../../Components/ui';
 import CustomerLayout from '../../Layouts/CustomerLayout';
+import { openChat } from '../../lib/chat';
 import { formatDate } from '../../lib/format';
 import { withQuery } from '../../lib/query';
 
@@ -55,8 +56,8 @@ export default function Shop({ shop, products, filters, sorts }) {
             </div>
           </div>
           {auth?.user?.roles?.includes('customer') && (
-            <Button variant="secondary" size="sm" onClick={() => router.post(`/account/chat/shops/${shop.id}`)}>
-              Chat with shop
+            <Button variant="secondary" size="sm" onClick={() => openChat({ inbox: 'customer', shopId: shop.id })}>
+              Chat with seller
             </Button>
           )}
         </div>

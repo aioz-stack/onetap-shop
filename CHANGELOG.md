@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### 2026-12-09 — Floating chat: customer ↔ seller and seller ↔ admin support
+
+**Added**
+- Floating chat buttons fixed at the bottom-right: **Chat with Seller** (customers, on every storefront and account page), **Chat with Customer** and **Customer Service** (Seller Center), **Seller Support** (Admin Panel). Each has its own icon, label and unread badge, and opens its own chat window (a panel on desktop and tablet, full screen on phones). Guests get a Chat with Seller button that leads to log in. A button hides on the full-page inbox it duplicates, and panel pages get extra bottom room so the buttons never cover content.
+- Two separate channels on the existing `conversations` tables: `customer_shop` (one thread per customer per shop) and the new `seller_support` (one thread per support request, with a subject and an Open / Resolved status). Neither channel's list, badge or endpoints ever show the other.
+- Messages: text, a photo or both (JPG, PNG, WEBP, GIF up to 5 MB, kept on the private disk and served only to the conversation's sides), timestamps with day separators, sender names, and **Sent / Delivered / Read** receipts.
+- Live updates without a refresh: an open thread checks for new messages every 3 seconds, the lists every 8 seconds and the badges every 8 seconds. A "New message" pop-up appears for new messages in a closed window, and the sidebar and header badges update.
+- "Chat with seller" on product pages, shop pages and the order page opens the floating chat about that product or order. Sellers see the product or order on the thread, plus the customer's latest orders with the shop.
+- Sellers: **Customer Service** → New request (topic shortcuts, subject, message, optional screenshot), follow-ups on earlier requests, Mark resolved / Reopen. Writing on a resolved request reopens it.
+- Admins: **Seller Support** page and floating button. Every admin sees every request, with search, Open / Resolved / Unread filters and per-admin unread tracking. Sellers see admin replies from "Onetap Support". Admins are notified of new and reopened requests (`support.requested`), and sellers of admin replies (`support.replied`).
+- API: `/api/v1/messaging/*` exposes the same inboxes for the apps; `/api/v1/chats` messages accept and return photos.
+
+**Changed**
+- Read state now uses message-id watermarks (`last_read_message_id`, `last_delivered_message_id`) instead of second-precision timestamps, so a message sent in the same second as a read is never lost. Existing read state was carried over by the migration.
+- My Account → Chat and Seller Center → Customer Chats now use the same chat client, with photos and receipts.
+- Chat endpoints have their own rate limits (`chat-sync` 300/min, `chat-send` 40/min, `chat-start` 15/min). Plain `throttle:N,1` limits share one counter per user, so polling was using up the allowance for sending.
+
+**Database** — migration `2026_12_09_100000_extend_chat_for_support_and_receipts` (additive only).
+
+**Tests**
+- `tests/Feature/Phase9/ChatWidgetTest.php`: two-way text and photo chat with unread counts, delivered and read receipts; product and order context; support requests reaching admins and staying apart from customer chats; resolve and reopen; outsider and cross-channel 404s; upload validation; history after logging out; the admin page and the mobile API. Full suite: 409 passed.
+
 ### 2026-12-08 — Waybill QR: camera scan or image upload
 
 **Added**

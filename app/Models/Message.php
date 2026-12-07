@@ -15,6 +15,7 @@ class Message extends Model
         'user_id',
         'body',
         'attachment_path',
+        'attachment_mime',
         'is_auto_reply',
     ];
 

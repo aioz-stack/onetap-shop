@@ -29,6 +29,15 @@ const paths = {
   power: 'M12 3v9M18.4 6.6a9 9 0 1 1-12.8 0',
   megaphone: 'M3 11v2a1 1 0 0 0 1 1h3l9 5V5L7 10H4a1 1 0 0 0-1 1ZM19 9a4 4 0 0 1 0 6',
   layers: 'm12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5',
+  headset: 'M4 15v-3a8 8 0 1 1 16 0v3M4 15a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2v1ZM20 15a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2v1ZM17 17v1a3 3 0 0 1-3 3h-2',
+  send: 'M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z',
+  image: 'M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 2.5-2.5L20 18M15.5 9.5h.01',
+  x: 'M6 6l12 12M18 6 6 18',
+  back: 'M15 18l-6-6 6-6',
+  check: 'M5 12.5 9.5 17 19 7',
+  checks: 'M2 12.5 6.5 17 16 7M10.5 16.2 11.3 17 21 7',
+  plus: 'M12 5v14M5 12h14',
+  expand: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
 };
 
 export default function AppIcon({ name, className = 'h-5 w-5', strokeWidth = 1.8 }) {

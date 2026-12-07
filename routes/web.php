@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\Auth\ConfirmPassword;
 use App\Http\Controllers\Auth\Login;
 use App\Http\Controllers\Auth\Register;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CRUD;
 use App\Http\Controllers\Customer;
 use App\Http\Controllers\Dashboard;
@@ -90,6 +91,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
         Route::get('/', [Admin\Dashboard::class, 'index'])->name('dashboard');
+        Route::get('support', [Admin\Support::class, 'index'])->name('support.index');
 
         // People
         Route::resource('users', Admin\Users::class)->except('destroy');
@@ -186,6 +188,19 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/notifications/feed', [NotificationsController::class, 'feed'])->name('notifications.feed');
     Route::get('/notifications/{id}/open', [NotificationsController::class, 'open'])->name('notifications.open');
     Route::post('/notifications/read-all', [NotificationsController::class, 'readAll'])->name('notifications.read-all');
+
+    // Floating chat (JSON): customer ↔ seller and seller ↔ admin support. Access is checked per inbox and per conversation.
+    Route::prefix('chat')->name('chat.')->group(function () {
+        Route::get('summary', [ChatController::class, 'summary'])->middleware('throttle:chat-sync')->name('summary');
+        Route::get('inbox/{inbox}', [ChatController::class, 'index'])->whereIn('inbox', ['customer', 'shop', 'support', 'admin'])->middleware('throttle:chat-sync')->name('inbox');
+        Route::post('shops', [ChatController::class, 'startWithShop'])->middleware('throttle:chat-start')->name('shops.start');
+        Route::post('support', [ChatController::class, 'startSupport'])->middleware('throttle:chat-start')->name('support.start');
+        Route::get('conversations/{conversation}', [ChatController::class, 'show'])->middleware('throttle:chat-sync')->name('conversations.show');
+        Route::post('conversations/{conversation}/messages', [ChatController::class, 'send'])->middleware('throttle:chat-send')->name('conversations.send');
+        Route::post('conversations/{conversation}/read', [ChatController::class, 'markRead'])->middleware('throttle:chat-sync')->name('conversations.read');
+        Route::patch('conversations/{conversation}/status', [ChatController::class, 'status'])->middleware('throttle:chat-sync')->name('conversations.status');
+        Route::get('attachments/{message}', [ChatController::class, 'attachment'])->middleware('throttle:chat-sync')->name('attachment');
+    });
 
     // Re-enter password before sensitive pages (Laravel's password.confirm middleware).
     Route::get('/confirm-password', [ConfirmPassword::class, 'show'])->name('password.confirm');

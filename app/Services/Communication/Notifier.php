@@ -5,6 +5,7 @@ namespace App\Services\Communication;
 use App\Enums\RoleName;
 use App\Enums\ShipmentStatus;
 use App\Enums\UserStatus;
+use App\Models\Conversation;
 use App\Models\LogisticsPartner;
 use App\Models\ParcelCustodyTransfer;
 use App\Models\PartnerRemittance;
@@ -53,6 +54,25 @@ class Notifier
         $order = $refund->sellerOrder;
         $this->admins('notify_refund_requests', new Alert('refund.requested', 'New refund request', "{$this->money($refund->amount)} requested on order {$order->reference}.", '/admin/refunds'));
         $this->user($order->shop?->sellerProfile?->user, new Alert('refund.requested', 'Return / refund requested', "The customer asked for a refund of {$this->money($refund->amount)} on order {$order->reference}.", "/seller/orders/{$order->id}"));
+    }
+
+    /**
+     * A seller opened (or reopened) a support request with the admin team.
+     */
+    public function supportRequested(Conversation $conversation, bool $reopened = false): void
+    {
+        $shop = $conversation->shop?->name ?? 'A seller';
+        $title = $reopened ? 'Support request reopened' : 'New seller support request';
+
+        $this->admins('notify_support_requests', new Alert('support.requested', $title, "{$shop}: {$conversation->subject}", "/admin/support?conversation={$conversation->id}"));
+    }
+
+    /**
+     * The support team answered a seller's support request.
+     */
+    public function supportReplied(Conversation $conversation): void
+    {
+        $this->user(User::query()->find($conversation->ownerId()), new Alert('support.replied', 'Onetap Support replied', "New reply on \"{$conversation->subject}\".", "/seller?chat=support&conversation={$conversation->id}"));
     }
 
     public function withdrawalRequested(Withdrawal $withdrawal): void

@@ -589,13 +589,29 @@ If you only need the server, run `npm run build` once and then `php artisan serv
 - Both capture methods post the decoded code to the same preview and confirm endpoints. Only `method` differs, and it is recorded.
 - Not verified in a browser: decoding an uploaded image. The scan page needs a rider or facility sign-in, and the in-app browser is signed in as the customer. The server side is covered by tests. Try it once on a phone with a printed waybill and a screenshot.
 
+## Floating chat and seller support — done (2026-12-09)
+
+- Customer ↔ seller (`customer_shop`) and seller ↔ admin (`seller_support`) are separate channels on the same tables. `ChatService` decides each user's side and inbox (`customer`, `shop`, `support`, `admin`), and every endpoint returns 404 to anyone else. The JSON comes from `ChatPresenter`, shared by the web widget (`/chat/*`) and the API (`/api/v1/messaging/*`).
+- Frontend: `Components/chat/ChatDock.jsx` (floating buttons, badges, pop-ups, `openChat()` event) and `ChatPanel.jsx` (list, thread, composer, new support request). The same panel runs the full pages: `/account/chat`, `/seller/chat`, `/admin/support`.
+- Real time is polling: 3 s for an open thread, 8 s for lists and badges, paused while the tab is hidden. Receipts use message-id watermarks.
+- Verified in the browser with the demo accounts:
+  - The customer opened Santos Home Bakery from the shop page, sent text and a photo, and got the auto-reply.
+  - The seller saw a badge of 2 and replied. The badge and the sidebar cleared, and the customer's orders appeared as chips.
+  - The seller opened a "Payouts & balance" support request. The admin saw it with a badge and a bell alert, and replied.
+  - On a 375 px phone the window goes full screen.
+- Fixed during testing:
+  - Hidden accessibility labels inflated the window's scroll height, so the header slid away after sending.
+  - The phone header covered the full-screen chat.
+  - Polling used up the shared `throttle:N,1` allowance and blocked a support request (429).
+
 ## Known issues / notes
 
 - The migrations reached MySQL before the explicit `php artisan migrate` step: that step reported "Nothing to migrate" (all 15 already in batch 1). Nothing was dropped and the database was empty beforehand.
 - **Staff accounts (admin, logistics, rider) cannot shop.** The cart, checkout and My Account require the customer role; sellers have it. Staff see an explanation on product pages.
 - Seller shop names can't be changed by the seller (contact support); admin editing of shop names isn't built yet.
 - Refund requests are text-only; photo evidence is not collected yet.
-- Chat uses 5-second polling, not websockets.
+- Chat uses polling (3 s thread, 8 s badges), not websockets. Moving to Laravel Reverb later only changes the transport; the endpoints and receipts stay.
+- There are no browser (OS) notifications for chat yet: new messages show as badges and an in-page pop-up.
 - Suspending a rider does not take back parcels they have already picked up; the operator handles those manually.
 - Each logistics partner has a single operator account; there are no sub-users or dispatcher roles yet.
 - Storefront product images use `loading="lazy"`, so a browser tab that isn't on screen doesn't draw them (that's why the hidden test pane showed 0 loaded). This is expected behavior.

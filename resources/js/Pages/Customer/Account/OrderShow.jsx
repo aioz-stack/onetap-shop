@@ -7,6 +7,7 @@ import { ProductImage } from '../../../Components/store/ProductCard';
 import { StarInput } from '../../../Components/store/Stars';
 import { Button, Card, FormField, Modal, StatusBadge, Textarea, TrackingBadge, TrackingProgress } from '../../../Components/ui';
 import AccountLayout from '../../../Layouts/AccountLayout';
+import { openChat } from '../../../lib/chat';
 import { formatDateTime, formatMoney } from '../../../lib/format';
 
 const steps = [
@@ -100,7 +101,16 @@ export default function OrderShow({ order }) {
       </Card>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-3">
-        <Card title={order.shop?.name} className="xl:col-span-2" bodyClassName="" actions={<Link href={`/shops/${order.shop?.slug}`} className="text-sm text-brand-600">Visit shop</Link>}>
+        <Card title={order.shop?.name} className="xl:col-span-2" bodyClassName="" actions={
+          <span className="flex items-center gap-3">
+            {order.shop?.id && (
+              <button type="button" onClick={() => openChat({ inbox: 'customer', shopId: order.shop.id, orderId: order.id })} className="text-sm font-medium text-brand-600">
+                Chat with seller
+              </button>
+            )}
+            <Link href={`/shops/${order.shop?.slug}`} className="text-sm text-brand-600">Visit shop</Link>
+          </span>
+        }>
           <ul className="divide-y divide-gray-100 dark:divide-gray-800">
             {order.items.map((item) => (
               <li key={item.id} className="flex items-center gap-3 px-5 py-3">

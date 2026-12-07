@@ -174,9 +174,9 @@ erDiagram
 ### Communication
 | Table | Key columns |
 | --- | --- |
-| conversations | shop_id FK null, type [customer_shop/support], last_message_at |
-| conversation_participants | conversation_id FK, user_id FK, last_read_at; uniq |
-| messages | conversation_id FK, user_id FK, body, attachment_path, is_auto_reply |
+| conversations | shop_id FK null, product_id FK null, seller_order_id FK null, type [customer_shop/seller_support], subject (support), status [open/closed] (support), last_message_at; idx (type, shop_id), (type, status, last_message_at) |
+| conversation_participants | conversation_id FK, user_id FK, last_read_at, last_read_message_id, last_delivered_message_id; uniq |
+| messages | conversation_id FK, user_id FK, body null, attachment_path (private disk), attachment_mime, is_auto_reply; idx (conversation_id, id) |
 | shop_auto_replies | shop_id FK, type [greeting/off_work/offline/keyword], keyword, message, schedule json null (off_work: `{days: [1–7 ISO], start: "HH:MM", end: "HH:MM"}`), is_active |
 | notifications | Laravel standard (uuid id, type, notifiable morph, data json, read_at) |
 

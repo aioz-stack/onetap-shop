@@ -21,6 +21,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ implemented **and tested**
 | Seller — Orders | Status tabs, process, ready for pickup, cancel, returns | 5 | ✅ |
 | Seller — Shop | Profile, logo, banner, description, decoration, templates, settings, vacation mode | 5 | ✅ |
 | Seller — Customer Service | Chat, greetings, auto-replies, inquiries, review replies | 5 | ✅ |
+| Floating chat & support | Customer ↔ seller chat and seller ↔ admin support from floating buttons (customer, Seller Center, Admin Panel): photos, sent/delivered/read receipts, unread badges, new-message pop-ups, order/product context, open/resolved support requests, Admin → Seller Support page | post-9 | ✅ |
 | Seller — Finance | Balance, income overview/statement/details, bank accounts, withdrawals, history (password-confirmed) | 5 | ✅ |
 | Seller — Marketing | Discounts, vouchers, promotions, referrals | 5 | ✅ |
 | Logistics — Dashboard | Shipment counts by status, active riders, COD collections | 6 | ✅ |

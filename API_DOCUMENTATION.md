@@ -90,8 +90,8 @@ Notifications and push payloads carry a web-style path. Map them to screens:
 
 ### Chat without websockets
 
-There are no websockets yet. While a chat is open, poll `GET /chats/{id}?after_id=<last message id>` every 3–5
-seconds; refresh the chat list (`GET /chats`) when the app comes to the foreground or a chat push arrives.
+There are no websockets yet. While a chat is open, poll `GET /chats/{id}?after_id=<last message id>` (or
+`/messaging/conversations/{id}?after_id=…`) every 3–5 seconds; refresh the chat list (`GET /chats`) when the app comes to the foreground or a chat push arrives.
 
 ---
 
@@ -157,8 +157,34 @@ rider{id,status,availability,partner}|null`.
 | GET | /chats | Customer app: default (`scope=customer`) — chats with shops. Seller app: `scope=shop` — the shop's inbox (403 without an active shop). Items: `id, role (customer|shop), shop{id,name,slug,logo_url}, customer{…}` (seller side only), `last_message{id,body,mine,created_at}, last_message_at, unread, unread_count`. `meta.unread_messages` = total unread |
 | POST | /chats | Customer app: `shop_id` → `201` new / `200` existing conversation. You can't message your own shop (`422 errors.shop`). 20/min |
 | GET | /chats/{id} | Conversation + `messages[{id, body, mine, sender, auto_reply, created_at}]` oldest first (latest 50). `after_id` = only newer (polling), `before_id` = older page. Opening marks it read |
-| POST | /chats/{id}/messages | `body` (≤2000) → `201 { message, auto_replies[] }` — automated shop replies (greeting, off-work, away, keyword) come back immediately. 30/min |
+| POST | /chats/{id}/messages | `body` (≤2000) and/or `image` (multipart; jpg, png, webp, gif ≤ 5 MB) → `201 { message, auto_replies[] }` — automated shop replies (greeting, off-work, away, keyword) come back immediately. 30/min |
 | POST | /chats/{id}/read | Mark read |
+| GET | /chats/messages/{id}/attachment | A chat photo (`image_url` in messages points here). Send the bearer token; only the conversation's two sides get it (404 otherwise) |
+
+These endpoints serve customer ↔ shop chats only; seller ↔ admin support threads always 404 here.
+
+### Messaging (unified: customer ↔ seller and seller ↔ admin support)
+
+The same endpoints the web's floating chat buttons use. Conversations live in **inboxes**:
+`customer` (your chats with shops), `shop` (your shop's customer chats; approved sellers), `support` (your shop's
+requests to the Onetap admin team; approved sellers) and `admin` (every seller's support requests; admins).
+Customer ↔ seller and seller ↔ admin threads never mix. Every conversation endpoint returns 404 unless you are on one
+of its sides. Rate limits: `chat-sync` 300/min (reads and polling), `chat-send` 40/min, `chat-start` 15/min.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | /messaging/summary | `{ inboxes[], unread{inbox: count}, latest[{id, inbox, conversation_id, from, preview}] }`. Also marks everything waiting for you as **delivered**. Poll every ~8 s for badges and "new message" pop-ups |
+| GET | /messaging/inbox/{inbox} | Conversations, newest first, 30 per page. Filters: `q` (shop/customer name or subject), `unread=1`, `status=open|closed` (support/admin). Items: `id, inbox, channel, title, subtitle, avatar_url, subject, status, shop, customer, product, order, last_message{id, preview, has_image, outgoing, created_at}, last_message_at, unread_count` |
+| POST | /messaging/shops | Customer: `shop_id`, optional `product_id` / `seller_order_id` (must belong to that shop / your order) → opens or reuses the thread and remembers what it's about |
+| POST | /messaging/support | Seller: `subject` (≤150), `body` and/or `image` → new support request (`201`). Admins are notified (`support.requested`) |
+| GET | /messaging/conversations/{id} | Thread + `messages[{id, body, image_url, mine, outgoing, sender, sender_is_admin, auto_reply, created_at}]` (50, oldest first), `has_older`, `receipts{delivered_id, read_id}`, `related_orders[]` (seller side: the customer's last 5 orders with your shop). `after_id` = newer only (poll every ~3 s), `before_id` = older page. `read=1` (default) marks what you fetched as read |
+| POST | /messaging/conversations/{id}/messages | `body` and/or `image` → `201 { messages[] (yours + any auto-replies), conversation }`. An admin reply notifies the seller (`support.replied`); a seller writing on a resolved request reopens it |
+| POST | /messaging/conversations/{id}/read | Mark everything read |
+| PATCH | /messaging/conversations/{id}/status | Support only: `status=open|closed` (seller or admin) |
+
+**Receipts:** for your own messages (`outgoing`), show *read* when `id ≤ receipts.read_id`, *delivered* when
+`id ≤ receipts.delivered_id`, otherwise *sent*. On support threads all admins count as one side; sellers see admin
+replies from "Onetap Support".
 
 ---
 

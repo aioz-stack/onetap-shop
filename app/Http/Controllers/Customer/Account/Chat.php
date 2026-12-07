@@ -23,11 +23,13 @@ class Chat extends Controller
         $user = $request->user();
 
         if ($conversation) {
-            $this->chat->assertParticipant($conversation, $user);
+            abort_unless($this->chat->inboxOf($conversation, $user) === 'customer', 404);
             $this->chat->markRead($conversation, $user);
         }
 
         $conversations = $user->conversations()
+            ->where('type', Conversation::CUSTOMER_SHOP)
+            ->whereHas('shop.sellerProfile', fn ($profiles) => $profiles->where('user_id', '!=', $user->id))
             ->with(['shop:id,name,slug,logo', 'messages' => fn ($query) => $query->latest('id')->limit(1)])
             ->orderByDesc('last_message_at')
             ->get()
@@ -37,7 +39,7 @@ class Chat extends Controller
                 'last_message' => $item->messages->first()?->body,
                 'last_message_at' => $item->last_message_at?->toIso8601String(),
                 'unread' => $item->messages->first() && $item->messages->first()->user_id !== $user->id
-                    && (! $item->pivot->last_read_at || $item->messages->first()->created_at > $item->pivot->last_read_at),
+                    && $item->messages->first()->id > (int) $item->pivot->last_read_message_id,
             ]);
 
         return Inertia::render('Customer/Account/Chat', [
@@ -74,6 +76,7 @@ class Chat extends Controller
 
     public function send(Request $request, Conversation $conversation): RedirectResponse
     {
+        abort_unless($this->chat->inboxOf($conversation, $request->user()) === 'customer', 404);
         $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);
         $this->chat->send($conversation, $request->user(), $validated['body']);
 

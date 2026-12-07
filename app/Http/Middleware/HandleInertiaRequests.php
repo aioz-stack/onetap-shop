@@ -79,7 +79,8 @@ class HandleInertiaRequests extends Middleware
             'counts' => fn () => $user ? [
                 'cart' => (int) $user->cart()->withSum('items', 'quantity')->first()?->items_sum_quantity,
                 'notifications' => $user->unreadNotifications()->count(),
-                'messages' => app(ChatService::class)->unreadCount($user),
+                // Customer ↔ shop chats where this user is the buyer (the floating "Chat with Seller" button).
+                'messages' => $user->hasRole(RoleName::Customer) ? app(ChatService::class)->unreadCount($user, 'customer') : 0,
             ] : null,
             // Logistics Panel sidebar badges.
             'logisticsCounts' => fn () => $user && $request->is('logistics*') && ($partner = $user->logisticsPartner()->first()) ? [
@@ -95,7 +96,8 @@ class HandleInertiaRequests extends Middleware
             // Seller Center sidebar badges.
             'sellerCounts' => fn () => $user && $request->is('seller*') && ($shopId = $user->sellerProfile?->shop?->id) ? [
                 'toShip' => SellerOrder::query()->where('shop_id', $shopId)->whereIn('status', ['pending', 'processing'])->count(),
-                'messages' => app(ChatService::class)->unreadCount($user),
+                'messages' => app(ChatService::class)->unreadCount($user, 'shop'),
+                'support' => app(ChatService::class)->unreadCount($user, 'support'),
             ] : null,
             // Work queues shown as sidebar badges. Only computed for admins on admin pages.
             'adminCounts' => fn () => $user?->hasRole(RoleName::Admin) && $request->is('admin*') ? [
@@ -104,6 +106,7 @@ class HandleInertiaRequests extends Middleware
                 'refunds' => Refund::query()->where('status', RefundStatus::Requested)->count(),
                 'withdrawals' => Withdrawal::query()->where('status', WithdrawalStatus::Pending)->count(),
                 'verifications' => VerificationDocument::query()->where('status', VerificationStatus::Pending)->count(),
+                'support' => app(ChatService::class)->unreadCount($user, 'admin'),
             ] : null,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

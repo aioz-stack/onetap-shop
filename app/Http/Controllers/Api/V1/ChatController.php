@@ -8,6 +8,7 @@ use App\Models\Message;
 use App\Models\Shop;
 use App\Models\User;
 use App\Services\Communication\ChatService;
+use App\Support\ChatPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,7 @@ class ChatController extends Controller
         $shop = ($validated['scope'] ?? 'customer') === 'shop' ? $this->ownShop($user) : null;
 
         $conversations = $user->conversations()
+            ->where('type', Conversation::CUSTOMER_SHOP)
             ->with(['shop.sellerProfile:id,user_id', 'participants:id,name,profile_picture', 'messages' => fn ($query) => $query->latest('id')->limit(1)])
             ->when($shop, fn ($query) => $query->where('shop_id', $shop->id), fn ($query) => $query->whereHas('shop', fn ($shops) => $shops->whereDoesntHave('sellerProfile', fn ($profiles) => $profiles->where('user_id', $user->id))))
             ->orderByDesc('last_message_at')
@@ -39,7 +41,7 @@ class ChatController extends Controller
 
         return response()->json([
             'data' => $conversations->getCollection()->map(fn (Conversation $conversation) => $this->summary($conversation, $user))->values(),
-            'meta' => ['current_page' => $conversations->currentPage(), 'last_page' => $conversations->lastPage(), 'total' => $conversations->total(), 'unread_messages' => $this->chat->unreadCount($user)],
+            'meta' => ['current_page' => $conversations->currentPage(), 'last_page' => $conversations->lastPage(), 'total' => $conversations->total(), 'unread_messages' => $this->chat->unreadCount($user, $shop ? 'shop' : 'customer')],
         ]);
     }
 
@@ -61,7 +63,7 @@ class ChatController extends Controller
     public function show(Request $request, Conversation $conversation): JsonResponse
     {
         $user = $request->user();
-        $this->chat->assertParticipant($conversation, $user);
+        $this->assertCustomerChat($conversation, $user);
         $validated = $request->validate(['after_id' => ['nullable', 'integer'], 'before_id' => ['nullable', 'integer']]);
 
         $messages = $conversation->messages()
@@ -85,9 +87,13 @@ class ChatController extends Controller
 
     public function send(Request $request, Conversation $conversation): JsonResponse
     {
-        $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);
         $user = $request->user();
-        $message = $this->chat->send($conversation, $user, $validated['body']);
+        $this->assertCustomerChat($conversation, $user);
+        $validated = $request->validate([
+            'body' => ['required_without:image', 'nullable', 'string', 'max:2000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
+        ]);
+        $message = $this->chat->send($conversation, $user, $validated['body'] ?? null, $request->file('image'));
 
         // Include any automated shop replies triggered by this message.
         $replies = $conversation->messages()->where('id', '>', $message->id)->where('is_auto_reply', true)->oldest('id')->get();
@@ -100,10 +106,18 @@ class ChatController extends Controller
 
     public function markRead(Request $request, Conversation $conversation): JsonResponse
     {
-        $this->chat->assertParticipant($conversation, $request->user());
+        $this->assertCustomerChat($conversation, $request->user());
         $this->chat->markRead($conversation, $request->user());
 
         return response()->json(['message' => 'Marked as read.']);
+    }
+
+    /**
+     * These endpoints serve customer ↔ shop chats only; seller ↔ admin support threads are separate.
+     */
+    private function assertCustomerChat(Conversation $conversation, User $user): void
+    {
+        abort_unless(in_array($this->chat->inboxOf($conversation, $user), ['customer', 'shop'], true), 404);
     }
 
     private function ownShop(User $user): Shop
@@ -145,6 +159,7 @@ class ChatController extends Controller
         return [
             'id' => $message->id,
             'body' => $message->body,
+            'image_url' => ChatPresenter::attachmentUrl($message),
             'mine' => $message->user_id === $user->id,
             'sender' => $message->relationLoaded('sender') ? $message->sender?->name : null,
             'auto_reply' => $message->is_auto_reply,

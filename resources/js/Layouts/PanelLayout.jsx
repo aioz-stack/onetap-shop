@@ -8,13 +8,14 @@ import Toast from '../Components/ui/Toast';
 /**
  * Shared shell for the sidebar-based back-office panels.
  */
-export default function PanelLayout({ nav, panelLabel, homeHref, children }) {
+export default function PanelLayout({ nav, panelLabel, homeHref, dock = null, children }) {
   const [sidebarToggle, setSidebarToggle] = useState(false);
 
   return (
     <>
       <Preloader />
       <Toast />
+      {dock}
 
       <div className="flex h-screen overflow-hidden">
         <Sidebar sidebarToggle={sidebarToggle} nav={nav} panelLabel={panelLabel} homeHref={homeHref} />
@@ -29,7 +30,8 @@ export default function PanelLayout({ nav, panelLabel, homeHref, children }) {
             title={panelLabel}
           />
 
-          <main className="mx-auto w-full max-w-(--breakpoint-2xl) p-4 md:p-6">{children}</main>
+          {/* Extra bottom room so the floating chat buttons never cover the end of a page. */}
+          <main className={`mx-auto w-full max-w-(--breakpoint-2xl) p-4 md:p-6 ${dock ? 'pb-36 md:pb-32' : ''}`}>{children}</main>
         </div>
       </div>
     </>

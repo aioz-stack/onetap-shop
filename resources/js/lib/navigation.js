@@ -14,6 +14,7 @@ export const adminNav = [
       { label: 'Users', href: '/admin/users', icon: 'users' },
       { label: 'Verification', href: '/admin/verifications', icon: 'shield', badge: 'verifications' },
       { label: 'Sellers', href: '/admin/sellers', icon: 'store', badge: 'sellers' },
+      { label: 'Seller Support', href: '/admin/support', icon: 'headset', badge: 'support' },
     ],
   },
   {
@@ -75,7 +76,7 @@ export const sellerNav = [
   {
     heading: 'Customer Service',
     items: [
-      { label: 'Chat', href: '/seller/chat', icon: 'chat', badge: 'messages' },
+      { label: 'Customer Chats', href: '/seller/chat', icon: 'chat', badge: 'messages' },
       { label: 'Auto-replies', href: '/seller/auto-replies', icon: 'bell' },
       { label: 'Reviews', href: '/seller/reviews', icon: 'star' },
     ],
